@@ -1,645 +1,2182 @@
 
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap');
+
 /* =========================================
-   FASTFLEET - COMPLETE DASHBOARD STYLING
-   ========================================= */
+   1. GLOBAL STYLES
+========================================= */
+
+:root {
+  font-family: 'DM Sans', Arial, sans-serif;
+  color: #302923;
+  background: #f2ebdf;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
 
 * {
   box-sizing: border-box;
-}
-
-html {
-  min-width: 320px;
-  min-height: 100%;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: #f5f7fb;
-  color: #1f2937;
-  font-family: Arial, Helvetica, sans-serif;
+  background: #f2ebdf;
 }
 
-#root {
-  min-height: 100vh;
+button,
+input {
+  font: inherit;
 }
 
-/* Main application */
-
-.app {
-  display: flex;
-  min-height: 100vh;
-  background: #f5f7fb;
-  color: #1f2937;
+button {
+  cursor: pointer;
 }
 
-/* Sidebar */
-
-.sidebar {
-  width: 230px;
-  min-width: 230px;
+.ff-app {
   min-height: 100vh;
-  padding: 20px 14px;
-  background: #111c35;
-  color: white;
+  background: #f2ebdf;
+  color: #302923;
+}
+
+/* =========================================
+   2. SIDEBAR
+========================================= */
+
+.ff-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 72px;
+  background: #faf7f0;
+  border-right: 1px solid #d8cfc1;
+  z-index: 1000;
   display: flex;
   flex-direction: column;
+  transition: width .2s;
 }
 
-.brand {
+.ff-brand {
+  height: 71px;
+  border-bottom: 1px solid #d8cfc1;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 26px;
-}
-
-.brand-icon {
-  font-size: 26px;
-}
-
-.brand h2 {
-  margin: 0;
-  color: white;
-  font-size: 21px;
-}
-
-.brand small,
-.sidebar-user small {
-  display: block;
-  margin-top: 3px;
-  color: #aab5cb;
-  font-size: 11px;
-}
-
-.sidebar nav {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.sidebar nav a {
-  display: block;
-  padding: 11px 12px;
-  border-radius: 7px;
-  color: #cbd5e1;
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.sidebar nav a:hover,
-.sidebar nav a.active {
-  color: white;
-  background: #2563eb;
-}
-
-.sidebar-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 20px;
-  font-size: 13px;
-}
-
-.avatar {
-  display: inline-flex;
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  background: #dbeafe;
-  color: #1d4ed8;
-  font-weight: bold;
+  gap: 12px;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-/* Main content and top bar */
+.ff-brand-mark {
+  width: 34px;
+  height: 34px;
+  border: 2px solid #542638;
+  color: #542638;
+  display: grid;
+  place-items: center;
+  flex: none;
+  clip-path: polygon(50% 0,100% 27%,100% 73%,50% 100%,0 73%,0 27%);
+}
 
-.main {
+.ff-brand>div:nth-child(2) {
+  display: none;
+}
+
+.ff-nav-label {
+  font: 11px 'DM Mono', monospace;
+  letter-spacing: 1.5px;
+  color: #74695d;
+  padding: 25px 15px 12px;
+  display: none;
+}
+
+.ff-nav-item {
+  margin: 8px 10px 0;
+  padding: 12px 10px;
+  border: 0;
+  background: transparent;
+  color: #51483e;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ff-nav-item.active {
+  background: #e8ede3;
+  color: #344b3c;
+  box-shadow: inset 3px 0 #708b73;
+}
+
+.ff-nav-item:not(.active) {
+  font-size: 0;
+}
+
+.ff-nav-item:not(.active) svg {
+  flex: none;
+}
+
+.ff-nav-item.active {
+  font-size: 13px;
+}
+
+.ff-map-tag,
+.ff-sidebar-bottom {
+  display: none;
+}
+
+.ff-close-menu {
+  display: none;
+}
+
+/* =========================================
+   3. MAIN AREA AND TOP NAVIGATION
+========================================= */
+
+.ff-main {
+  margin-left: 72px;
+  min-height: 100vh;
+}
+
+.ff-topbar {
+  height: 71px;
+  border-bottom: 1px solid #d8cfc1;
+  background: #f4ede1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 26px;
+  gap: 20px;
+  position: sticky;
+  top: 0;
+  z-index: 900;
+}
+
+.ff-top-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 235px;
+}
+
+.ff-top-title strong {
+  font-size: 16px;
+  letter-spacing: 3px;
+}
+
+.ff-top-title span {
+  font-size: 13px;
+  color: #62584e;
+}
+
+.ff-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ff-company,
+.ff-search,
+.ff-map-search {
+  height: 40px;
+  border: 1px solid #d7cdbf;
+  border-radius: 5px;
+  background: #f8f4ec;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  color: #51483e;
+}
+
+.ff-company {
+  min-width: 190px;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.ff-search {
+  width: min(32vw, 420px);
+}
+
+.ff-search input,
+.ff-map-search input {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  width: 100%;
+  font-size: 13px;
+  color: #302923;
+}
+
+.ff-ranges {
+  height: 38px;
+  border: 1px solid #d7cdbf;
+  border-radius: 5px;
+  display: flex;
+  overflow: hidden;
+}
+
+.ff-ranges button {
+  border: 0;
+  background: transparent;
+  padding: 0 12px;
+  color: #51483e;
+  font: 12px 'DM Mono', monospace;
+}
+
+.ff-ranges button.selected {
+  background: #302923;
+  color: #f8f4ec;
+}
+
+.ff-icon-button {
+  height: 40px;
+  width: 42px;
+  border: 1px solid #d7cdbf;
+  background: #f8f4ec;
+  border-radius: 5px;
+  position: relative;
+  color: #302923;
+}
+
+.ff-icon-button i {
+  position: absolute;
+  right: -4px;
+  top: -6px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #542638;
+  color: #fff;
+  font-style: normal;
+  font-size: 10px;
+  display: grid;
+  place-items: center;
+}
+
+.ff-profile {
+  height: 40px;
+  width: 40px;
+  border-radius: 50%;
+  background: #542638;
+  color: white;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+
+.ff-menu-button,
+.ff-mobile-title {
+  display: none;
+}
+
+/* =========================================
+   4. DASHBOARD PAGE
+========================================= */
+
+.ff-dashboard,
+.ff-map-page {
+  padding: 34px 38px 28px;
+  max-width: 1800px;
+  margin: auto;
+}
+
+.ff-section-heading,
+.ff-map-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 25px;
+}
+
+.ff-section-heading small,
+.ff-map-heading>div>small,
+.ff-command-top,
+.ff-card-eyebrow,
+.ff-card-heading small,
+.ff-data-card thead,
+.ff-selected-panel>small,
+.ff-soc-label small,
+.ff-vehicle-details small {
+  font: 11px 'DM Mono', monospace;
+  letter-spacing: 1.2px;
+  color: #665b4f;
+}
+
+.ff-section-heading h1 {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 35px;
+  font-weight: 500;
+  margin: 8px 0 6px;
+  color: #422334;
+}
+
+.ff-section-heading p,
+.ff-map-heading p {
+  font-size: 14px;
+  color: #62584e;
+  margin: 0;
+}
+
+.ff-demo-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 11px 'DM Mono', monospace;
+  letter-spacing: .8px;
+  color: #51483e;
+}
+
+.ff-demo-pill {
+  border: 1px solid #d8c8b5;
+  border-radius: 3px;
+  padding: 6px 9px;
+  color: #785c3d;
+  font: 11px 'DM Mono', monospace;
+  letter-spacing: .8px;
+  white-space: nowrap;
+}
+
+/* =========================================
+   5. DASHBOARD GRID
+========================================= */
+
+.ff-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(330px, .95fr);
+  gap: 20px;
+}
+
+.ff-command-card,
+.ff-alert-card,
+.ff-insights-card,
+.ff-data-card {
+  background: #faf7f0;
+  border: 1px solid #d9cfc0;
+  border-radius: 6px;
+}
+
+.ff-command-card {
+  padding: 26px 27px 20px;
+  min-height: 480px;
+}
+
+.ff-command-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ff-operational-row {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 25px 0 20px;
+}
+
+.ff-big-number {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(105px, 10vw, 160px);
+  line-height: .9;
+  color: #542638;
+  letter-spacing: -6px;
+}
+
+.ff-operational-copy {
+  flex: 1;
+}
+
+.ff-operational-copy h2 {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(27px, 3vw, 43px);
+  font-weight: 500;
+  margin: 0 0 8px;
+  white-space: nowrap;
+}
+
+.ff-operational-copy h2 em,
+.ff-map-heading h1 em {
+  font-weight: 500;
+  color: #6d6257;
+}
+
+.ff-operational-copy p {
+  font-size: 15px;
+  color: #62584e;
+  margin: 0 0 7px;
+}
+
+.ff-operational-copy small {
+  font-size: 13px;
+  color: #542638;
+}
+
+.ff-total {
+  border-left: 1px solid #d8cfc1;
+  padding: 4px 0 4px 25px;
+  min-width: 145px;
+  text-align: right;
+}
+
+.ff-total small {
+  display: block;
+  font: 11px 'DM Mono', monospace;
+  letter-spacing: 1.2px;
+  color: #665b4f;
+}
+
+.ff-total strong {
+  display: block;
+  font: 58px 'Playfair Display', Georgia, serif;
+  font-weight: 500;
+}
+
+.ff-total span {
+  font: 12px 'DM Mono', monospace;
+  color: #542638;
+}
+
+/* Vehicle status squares */
+
+.ff-fleet-squares {
+  display: grid;
+  grid-template-columns: repeat(25, minmax(5px, 1fr));
+  gap: 4px;
+  margin: 10px 0 15px;
+}
+
+.ff-fleet-squares span {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: #542638;
+}
+
+.ff-fleet-squares .charging {
+  background: #6d8981;
+}
+
+.ff-fleet-squares .idle {
+  background: #9baaa5;
+}
+
+.ff-fleet-squares .maintenance {
+  background: #b18b64;
+}
+
+.ff-fleet-squares .critical {
+  background: #853b50;
+  outline: 2px solid #542638;
+  outline-offset: 1px;
+}
+
+.ff-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 13px 22px;
+}
+
+.ff-legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: #40372f;
+}
+
+.ff-legend i {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+}
+
+.ff-legend b {
+  font-family: 'DM Mono', monospace;
+}
+
+.ff-square-note {
+  font-size: 12px;
+  color: #665b4f;
+  margin: 9px 0 20px;
+}
+
+/* Small statistics */
+
+.ff-mini-stats {
+  border-top: 1px solid #d8cfc1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.ff-mini-stats>div {
+  padding: 22px 13px 16px 0;
+  min-width: 0;
+}
+
+.ff-mini-stats>div+div {
+  border-left: 1px solid #d8cfc1;
+  padding-left: 20px;
+}
+
+.ff-mini-stats small {
+  display: block;
+  font: 11px 'DM Mono', monospace;
+  letter-spacing: 1.2px;
+  color: #665b4f;
+}
+
+.ff-mini-stats strong {
+  display: block;
+  font: 50px 'Playfair Display', Georgia, serif;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.ff-mini-stats span {
+  font: 12px 'DM Mono', monospace;
+  color: #665b4f;
+}
+
+.ff-mini-stats .sage {
+  color: #527468;
+}
+
+.ff-mini-stats .muted-green {
+  color: #687e76;
+}
+
+.ff-mini-stats .ochre {
+  color: #a47743;
+}
+
+.ff-spark {
+  font-size: 25px;
+  letter-spacing: 5px;
+  height: 30px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+
+.sage-line {
+  color: #6d8981;
+}
+
+.muted-line {
+  color: #9baaa5;
+}
+
+.ochre-line {
+  color: #b18b64;
+}
+
+/* =========================================
+   6. RIGHT SIDE DASHBOARD CARDS
+========================================= */
+
+.ff-right-stack {
+  display: grid;
+  grid-template-rows: 1.15fr .85fr;
+  gap: 20px;
+}
+
+.ff-alert-card {
+  padding: 25px 24px;
+  border-color: #a98b86;
+  background: linear-gradient(135deg, #f5eee8, #faf7f0);
+}
+
+.ff-card-eyebrow {
+  display: flex;
+  justify-content: space-between;
+}
+
+.ff-card-eyebrow small {
+  color: #785c3d;
+}
+
+.ff-alert-total {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 0 13px;
+  border-bottom: 1px solid #d8cfc1;
+}
+
+.ff-alert-total strong {
+  font: 70px 'Playfair Display', Georgia, serif;
+  color: #853b50;
+  line-height: 1;
+}
+
+.ff-alert-total span {
+  font-size: 14px;
+  color: #62584e;
+}
+
+.ff-alert-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 14px 0;
+  border-bottom: 1px solid #ddd3c7;
+}
+
+.ff-alert-row:last-child {
+  border-bottom: 0;
+}
+
+.ff-alert-row>i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #853b50;
+  margin-top: 5px;
+  flex: none;
+}
+
+.ff-alert-row>div {
   flex: 1;
   min-width: 0;
 }
 
-.topbar {
-  min-height: 64px;
-  padding: 12px 22px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  background: white;
-  border-bottom: 1px solid #e5e7eb;
+.ff-alert-row b {
+  font: 600 13px 'DM Mono', monospace;
+  letter-spacing: .3px;
 }
 
-.search {
-  width: 340px;
-  max-width: 60%;
-  padding: 10px 13px;
-  border: 1px solid #e5e7eb;
-  border-radius: 7px;
-  outline: none;
-  background: #f9fafb;
-  color: #1f2937;
-}
-
-.search:focus {
-  border-color: #2563eb;
-}
-
-.top-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  white-space: nowrap;
+.ff-alert-row p {
   font-size: 13px;
+  color: #62584e;
+  margin: 5px 0 0;
 }
 
-.notification {
-  color: #475569;
+.ff-alert-row time {
+  font: 11px 'DM Mono', monospace;
+  color: #665b4f;
+  white-space: nowrap;
 }
 
-.notification sup {
-  color: #2563eb;
+.ff-insights-card {
+  padding: 25px 24px;
 }
 
-.content {
-  width: 100%;
-  max-width: 1800px;
-  margin: 0 auto;
-  padding: 16px 22px 22px;
+.ff-insights-card ul {
+  padding: 0 0 0 18px;
+  margin: 16px 0 10px;
+  list-style: none;
 }
 
-/* Page heading */
+.ff-insights-card li {
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 13px;
+  position: relative;
+}
 
-.page-heading {
+.ff-insights-card li:before {
+  content: "◆";
+  position: absolute;
+  left: -18px;
+  color: #542638;
+  font-size: 11px;
+  top: 4px;
+}
+
+.ff-demo-disclaimer {
+  font-size: 11px;
+  color: #74695d;
+}
+
+/* =========================================
+   7. FLEET REGISTER AND SERVICE SCHEDULE
+========================================= */
+
+.ff-lower-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.ff-data-card {
+  padding: 24px 25px;
+  min-width: 0;
+}
+
+.ff-card-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 15px;
+  margin-bottom: 17px;
 }
 
-.page-heading h1 {
-  margin: 0 0 5px;
-  color: #172033;
+.ff-card-heading h3 {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 500;
   font-size: 25px;
-  font-weight: 700;
+  margin: 6px 0 4px;
 }
 
-.page-heading p {
-  margin: 0;
-  color: #64748b;
+.ff-card-heading p {
   font-size: 13px;
-}
-
-.date-button {
-  flex-shrink: 0;
-  padding: 9px 12px;
-  border: 1px solid #e2e8f0;
-  border-radius: 7px;
-  background: white;
-  color: #334155;
-}
-
-/* Summary cards */
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 13px;
-  margin-bottom: 15px;
-}
-
-.stat-card {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-  padding: 14px;
-  background: white;
-  border: 1px solid #e8edf4;
-  border-radius: 9px;
-  box-shadow: 0 2px 7px #17203308;
-}
-
-.stat-icon,
-.quick-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: 9px;
-  background: #eff6ff;
-  font-size: 20px;
-}
-
-.stat-card strong {
-  color: #172033;
-  font-size: 23px;
-}
-
-.stat-card p {
-  margin: 4px 0;
-  color: #475569;
-  font-size: 12px;
-}
-
-.stat-card small {
-  color: #64748b;
-  font-size: 10px;
-}
-
-.stat-card.green .stat-icon {
-  background: #dcfce7;
-}
-
-.stat-card.orange .stat-icon {
-  background: #ffedd5;
-}
-
-.stat-card.purple .stat-icon {
-  background: #f3e8ff;
-}
-
-/* Chart panels */
-
-.charts-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 15px;
-  margin-bottom: 15px;
-}
-
-.panel {
-  min-width: 0;
-  padding: 15px;
-  background: white;
-  border: 1px solid #e8edf4;
-  border-radius: 9px;
-  box-shadow: 0 2px 7px #17203308;
-}
-
-.panel h3 {
+  color: #665b4f;
   margin: 0;
-  color: #172033;
-  font-size: 15px;
 }
 
-/* Vehicle donut chart */
-
-.vehicle-chart-area {
-  min-height: 145px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  flex-wrap: wrap;
+.ff-count-pill {
+  background: #eee8dd;
+  color: #51483e;
+  padding: 6px 9px;
+  border-radius: 4px;
+  font: 11px 'DM Mono', monospace;
 }
 
-.donut {
-  width: 115px;
-  height: 115px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: conic-gradient(
-    #22c55e 0 66.7%,
-    #3b82f6 66.7% 100%
-  );
-}
-
-.donut > div {
-  width: 76px;
-  height: 76px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: white;
-}
-
-.donut strong {
-  font-size: 22px;
-}
-
-.donut span {
-  color: #64748b;
-  font-size: 11px;
-}
-
-.legend p {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 9px 0;
-  font-size: 12px;
-}
-
-.legend p span {
-  color: #64748b;
-}
-
-.dot {
-  width: 9px;
-  height: 9px;
-  flex-shrink: 0;
-  border-radius: 50%;
-}
-
-.green-dot {
-  background: #22c55e;
-}
-
-.blue-dot {
-  background: #3b82f6;
-}
-
-/* Maintenance bar chart */
-
-.bar-chart {
-  height: 125px;
-  display: flex;
-  justify-content: space-around;
-  align-items: end;
-  padding: 12px 5px 0;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.bar-column {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: end;
-  align-items: center;
-  gap: 6px;
-  color: #64748b;
-  font-size: 10px;
-}
-
-.bar-pair {
-  display: flex;
-  align-items: end;
-  gap: 4px;
-}
-
-.bar {
-  width: 13px;
-  min-height: 8px;
-  border-radius: 4px 4px 0 0;
-  background: #3b82f6;
-}
-
-.pending-bar {
-  background: #f59e0b;
-}
-
-.chart-legend {
-  display: flex;
-  justify-content: center;
-  gap: 18px;
-  margin-top: 10px;
-  color: #64748b;
-  font-size: 11px;
-}
-
-/* Tables */
-
-.tables-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 15px;
-  margin-bottom: 15px;
-}
-
-.table-panel {
-  padding: 14px 0 0;
-}
-
-.panel-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 0 15px 12px;
-}
-
-.panel-heading a {
-  color: #2563eb;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.table-scroll {
-  width: 100%;
+.ff-table-wrap {
   overflow-x: auto;
 }
 
-table {
+.ff-data-card table {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
+  white-space: nowrap;
+}
+
+.ff-data-card th {
+  font-size: 11px;
+  padding: 13px 10px;
+  border-bottom: 1px solid #d8cfc1;
+  color: #51483e;
+}
+
+.ff-data-card td {
+  font-size: 13px;
+  padding: 14px 10px;
+  border-bottom: 1px solid #e8e0d5;
+  color: #40372f;
+}
+
+.ff-data-card td b {
+  font: 12px 'DM Mono', monospace;
+}
+
+.ff-status {
+  background: #e5ede3;
+  color: #405d48;
+  border-radius: 3px;
+  padding: 5px 8px;
   font-size: 11px;
 }
 
-th {
-  padding: 10px;
-  background: #f8fafc;
-  color: #64748b;
-  font-weight: 600;
-  white-space: nowrap;
+.ff-maintenance-card>.lucide {
+  color: #6d8981;
 }
 
-td {
-  padding: 11px 10px;
-  border-top: 1px solid #edf0f5;
-  color: #475569;
-  white-space: nowrap;
-}
-
-.badge {
-  display: inline-block;
-  padding: 4px 8px;
-  border-radius: 20px;
-  font-size: 10px;
-}
-
-.badge.active,
-.badge.completed {
-  color: #15803d;
-  background: #dcfce7;
-}
-
-.badge.inactive {
-  color: #64748b;
-  background: #e2e8f0;
-}
-
-.badge.pending {
-  color: #b45309;
-  background: #fef3c7;
-}
-
-.actions {
-  color: #64748b;
-}
-
-/* Quick actions */
-
-.quick-actions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.quick-action {
+.ff-maint-row {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-width: 0;
-  padding: 12px;
-  text-align: left;
-  border: 1px solid #e5eaf2;
-  border-radius: 9px;
-  background: white;
-  color: #172033;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid #e6ded2;
 }
 
-.quick-action:hover {
-  border-color: #93b4fa;
-  box-shadow: 0 3px 10px #1720330c;
+.ff-maint-row>span {
+  height: 36px;
+  width: 36px;
+  border-radius: 6px;
+  background: #f0e8e0;
+  color: #8b665a;
+  display: grid;
+  place-items: center;
 }
 
-.quick-icon {
-  width: 34px;
-  height: 34px;
-  font-size: 17px;
-}
-
-.quick-text {
+.ff-maint-row div {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 0;
 }
 
-.quick-text strong {
+.ff-maint-row b {
+  font-size: 13px;
+}
+
+.ff-maint-row small {
+  font-size: 12px;
+  color: #665b4f;
+}
+
+.ff-maint-row em {
+  font: 11px 'DM Mono', monospace;
+  color: #785c3d;
+  font-style: normal;
+}
+
+.ff-cost-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 16px;
+  font-size: 13px;
+  color: #62584e;
+}
+
+.ff-cost-line b {
+  color: #542638;
+}
+
+.ff-empty,
+.ff-empty-maint {
+  color: #665b4f;
+  font-size: 13px;
+  padding: 18px 8px;
+}
+
+/* Backend connection message */
+
+.ff-connection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 15px;
+  color: #51483e;
+  font: 11px 'DM Mono', monospace;
+}
+
+.ff-connection>span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b18b64;
+}
+
+.ff-connection.connected>span {
+  background: #6d8981;
+}
+
+.ff-connection button {
+  margin-left: auto;
+  border: 1px solid #d8cfc1;
+  background: #faf7f0;
+  color: #51483e;
+  border-radius: 4px;
+  padding: 7px 10px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
   font-size: 11px;
 }
 
-.quick-text small {
-  color: #64748b;
+/* =========================================
+   8. FLEET MAP
+========================================= */
+
+.ff-map-heading {
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.ff-map-heading>div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ff-map-heading>div:first-child>small {
+  font: 11px 'DM Mono', monospace;
+  color: #665b4f;
+}
+
+.ff-map-heading h1 {
+  font: 36px 'Playfair Display', Georgia, serif;
+  color: #542638;
+  margin: 0;
+}
+
+.ff-map-heading p {
+  margin-left: 5px;
+}
+
+.ff-map-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 12px;
+}
+
+.ff-filter-list {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ff-filter-list button {
+  border: 1px solid #d4c9b9;
+  background: #faf7f0;
+  border-radius: 3px;
+  padding: 9px 13px;
+  font: 11px 'DM Mono', monospace;
+  letter-spacing: .7px;
+  color: #51483e;
+}
+
+.ff-filter-list button.active {
+  background: #302923;
+  color: #f8f4ec;
+  border-color: #302923;
+}
+
+.ff-map-toolbar>span {
+  margin-left: auto;
+  font: 11px 'DM Mono', monospace;
+  color: #665b4f;
+  white-space: nowrap;
+}
+
+.ff-map-search {
+  width: 220px;
+  height: 38px;
+  flex: none;
+}
+
+.ff-map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 10px;
+  border: 1px solid #d2c7b8;
+  background: #e7eee8;
+  padding: 8px;
+  border-radius: 5px;
+  min-height: 600px;
+}
+
+.ff-map-canvas {
+  position: relative;
+  min-height: 580px;
+  overflow: hidden;
+}
+
+.ff-map-canvas .leaflet-container {
+  height: 100%;
+  min-height: 580px;
+  width: 100%;
+  background: #e6ede7;
+  z-index: 1;
+}
+
+.ff-map-controls {
+  position: absolute;
+  z-index: 500;
+  top: 15px;
+  left: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ff-map-controls button {
+  width: 38px;
+  height: 38px;
+  background: #faf7f0;
+  border: 1px solid #d4c9b9;
+  border-radius: 4px;
+  color: #51483e;
+  display: grid;
+  place-items: center;
+}
+
+.ff-map-legend {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  z-index: 500;
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  max-width: calc(100% - 28px);
+}
+
+.ff-map-legend span {
+  background: #faf7f0;
+  border: 1px solid #d4c9b9;
+  padding: 8px 10px;
+  border-radius: 3px;
+  font-size: 11px;
+  color: #40372f;
+}
+
+.ff-map-legend .legend-status:nth-child(5) {
+  border-bottom: 3px solid #542638;
+}
+
+.ff-map-legend .legend-status:nth-child(6) {
+  border-bottom: 3px solid #6d8981;
+}
+
+.ff-map-legend .legend-status:nth-child(7) {
+  border-bottom: 3px solid #9baaa5;
+}
+
+.ff-map-legend .legend-status:nth-child(8) {
+  border-bottom: 3px solid #b18b64;
+}
+
+.ff-map-legend .legend-status:nth-child(9) {
+  border-bottom: 3px solid #853b50;
+}
+
+/* Selected vehicle details */
+
+.ff-selected-panel {
+  background: #faf7f0;
+  border: 1px solid #d4c9b9;
+  border-radius: 4px;
+  padding: 20px 18px;
+  min-width: 0;
+}
+
+.ff-selected-panel h3 {
+  font: 16px 'DM Mono', monospace;
+  letter-spacing: 1px;
+  border: 1px solid #7d6b61;
+  border-radius: 3px;
+  display: inline-block;
+  padding: 7px 9px;
+  margin: 11px 0 8px;
+}
+
+.ff-selected-panel>p {
+  font-size: 13px;
+  color: #62584e;
+  margin: 0 0 11px;
+}
+
+.ff-selected-panel>p b {
+  color: #302923;
+}
+
+.ff-critical-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #eadcdf;
+  color: #71394a;
+  padding: 6px 9px;
+  border-radius: 15px;
+  font-size: 11px;
+}
+
+.ff-critical-badge i {
+  width: 7px;
+  height: 7px;
+  background: #853b50;
+  border-radius: 50%;
+}
+
+.ff-soc-label {
+  margin-top: 23px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ff-soc-label small {
+  width: 100%;
+}
+
+.ff-soc-label strong {
+  font: 54px 'Playfair Display', Georgia, serif;
+  line-height: 1;
+  color: #302923;
+}
+
+.ff-soc-label sup {
+  font: 15px 'DM Sans', sans-serif;
+}
+
+.ff-soc-label span {
+  font-size: 12px;
+  color: #62584e;
+  margin-bottom: 7px;
+}
+
+.ff-battery-bars {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  margin: 13px 0 18px;
+}
+
+.ff-battery-bars i {
+  height: 16px;
+  background: #d9d0c2;
+  border-radius: 2px;
+}
+
+.ff-battery-bars i.filled {
+  background: #542638;
+}
+
+.ff-vehicle-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 12px;
+  border-top: 1px solid #e1d8cb;
+  padding-top: 16px;
+}
+
+.ff-vehicle-details>div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ff-vehicle-details small {
   font-size: 10px;
 }
 
-.arrow {
-  margin-left: auto;
-  color: #64748b;
+.ff-vehicle-details b {
+  font: 13px 'DM Mono', monospace;
+  overflow-wrap: anywhere;
 }
 
-/* Medium screens */
-
-@media (max-width: 1100px) {
-  .sidebar {
-    width: 205px;
-    min-width: 205px;
-  }
-
-  .content {
-    padding: 16px;
-  }
-
-  .stats-grid,
-  .quick-actions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .charts-grid,
-  .tables-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.ff-vehicle-details .temp {
+  color: #853b50;
 }
 
-/* Mobile screens */
+.ff-panel-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
 
-@media (max-width: 700px) {
-  .app {
+.ff-panel-buttons button {
+  padding: 10px 12px;
+  border: 1px solid #d4c9b9;
+  background: #faf7f0;
+  color: #302923;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.ff-panel-buttons button:first-child {
+  background: #542638;
+  border-color: #542638;
+  color: #fff;
+}
+
+.ff-map-note {
+  font-size: 11px !important;
+  line-height: 1.5;
+  margin-top: 17px !important;
+  color: #74695d !important;
+}
+
+/* =========================================
+   9. LARGE SCREEN LAYOUT
+========================================= */
+
+@media (min-width: 1200px) {
+  .ff-sidebar {
+    width: 166px;
+  }
+
+  .ff-brand {
+    justify-content: flex-start;
+    padding: 0 15px;
+  }
+
+  .ff-brand>div:nth-child(2) {
+    display: flex;
     flex-direction: column;
+    gap: 3px;
   }
 
-  .sidebar {
-    width: 100%;
-    min-width: 0;
-    min-height: auto;
-    padding: 14px;
+  .ff-brand strong {
+    font-size: 11px;
+    letter-spacing: 1px;
   }
 
-  .brand {
-    margin-bottom: 14px;
+  .ff-brand span {
+    font: 9px 'DM Mono', monospace;
+    letter-spacing: .7px;
+    color: #665b4f;
   }
 
-  .sidebar nav {
-    flex-direction: row;
-    gap: 5px;
-    overflow-x: auto;
+  .ff-nav-label {
+    display: block;
   }
 
-  .sidebar nav a {
-    flex-shrink: 0;
-    padding: 10px;
-    white-space: nowrap;
+  .ff-nav-item:not(.active) {
+    font-size: 13px;
   }
 
-  .sidebar-user {
+  .ff-nav-item {
+    margin: 5px 10px;
+  }
+
+  .ff-map-tag {
+    display: inline-block;
+    margin-left: auto;
+    font: 9px 'DM Mono', monospace;
+    background: #f0e8de;
+    padding: 3px 5px;
+    border-radius: 3px;
+  }
+
+  .ff-sidebar-bottom {
+    display: block;
+    margin-top: auto;
+    padding: 12px 11px;
+  }
+
+  .ff-help {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border: 1px solid #e4dbce;
+    border-radius: 7px;
+    padding: 10px 8px;
+  }
+
+  .ff-help-icon {
+    width: 24px;
+    height: 24px;
+    border: 1px solid #d7cabc;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #853b50;
+  }
+
+  .ff-help b,
+  .ff-user b {
+    font-size: 11px;
+    display: block;
+  }
+
+  .ff-help small,
+  .ff-user small {
+    font-size: 10px;
+    color: #665b4f;
+    display: block;
+    margin-top: 2px;
+  }
+
+  .ff-user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 3px 10px;
+    border-top: 1px solid #e5dccf;
+    margin-top: 10px;
+  }
+
+  .ff-user>div:nth-child(2) {
+    flex: 1;
+  }
+
+  .ff-avatar {
+    width: 23px;
+    height: 23px;
+    border-radius: 50%;
+    background: #eadcdf;
+    color: #542638;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+  }
+
+  .ff-workspace-foot {
+    font: 9px 'DM Mono', monospace;
+    color: #665b4f;
+  }
+
+  .ff-main {
+    margin-left: 166px;
+  }
+}
+
+/* =========================================
+   10. TABLET RESPONSIVENESS
+========================================= */
+
+@media (max-width: 1050px) {
+  .ff-dashboard {
+    padding: 25px 22px;
+  }
+
+  .ff-dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-command-card {
+    min-height: 0;
+  }
+
+  .ff-right-stack {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+  }
+
+  .ff-lower-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ff-company {
     display: none;
   }
 
-  .topbar {
-    flex-wrap: wrap;
-    padding: 12px 14px;
+  .ff-map-layout {
+    grid-template-columns: minmax(0, 1fr) 270px;
+  }
+}
+
+/* =========================================
+   11. MOBILE RESPONSIVENESS
+========================================= */
+
+@media (max-width: 760px) {
+  .ff-sidebar {
+    width: 250px;
+    transform: translateX(-102%);
+    transition: transform .2s;
+    box-shadow: 8px 0 30px #30292320;
   }
 
-  .search {
-    width: 100%;
-    max-width: 100%;
+  .ff-sidebar.open {
+    transform: translateX(0);
   }
 
-  .top-user {
-    gap: 7px;
-    font-size: 12px;
+  .ff-close-menu {
+    display: block;
+    margin-left: auto;
+    border: 0;
+    background: transparent;
+    color: #542638;
   }
 
-  .content {
-    padding: 14px;
+  .ff-brand {
+    justify-content: flex-start;
+    padding: 0 15px;
   }
 
-  .page-heading {
-    align-items: flex-start;
+  .ff-brand>div:nth-child(2) {
+    display: flex;
     flex-direction: column;
+    gap: 3px;
+  }
+
+  .ff-brand strong {
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+
+  .ff-brand span {
+    font: 9px 'DM Mono', monospace;
+    color: #665b4f;
+  }
+
+  .ff-nav-label {
+    display: block;
+  }
+
+  .ff-nav-item:not(.active) {
+    font-size: 13px;
+  }
+
+  .ff-map-tag {
+    display: inline-block;
+    margin-left: auto;
+    font-size: 9px;
+  }
+
+  .ff-sidebar-bottom {
+    display: block;
+    margin-top: auto;
+    padding: 12px;
+  }
+
+  .ff-help,
+  .ff-user {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px;
+    border: 1px solid #e4dbce;
+  }
+
+  .ff-user {
+    margin-top: 10px;
+  }
+
+  .ff-user>div:nth-child(2) {
+    flex: 1;
+  }
+
+  .ff-help b,
+  .ff-user b {
+    font-size: 11px;
+  }
+
+  .ff-help small,
+  .ff-user small {
+    font-size: 10px;
+    color: #665b4f;
+    display: block;
+  }
+
+  .ff-help-icon,
+  .ff-avatar {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #eadcdf;
+    color: #542638;
+  }
+
+  .ff-workspace-foot {
+    font: 9px 'DM Mono', monospace;
+    color: #665b4f;
+  }
+
+  .ff-main {
+    margin-left: 0;
+  }
+
+  .ff-topbar {
+    height: 60px;
+    padding: 0 14px;
+  }
+
+  .ff-menu-button {
+    display: block;
+    border: 0;
+    background: transparent;
+    color: #542638;
+    padding: 5px;
+  }
+
+  .ff-mobile-title {
+    display: block;
+    font-size: 12px;
+    letter-spacing: 1.6px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .ff-top-title {
+    display: none;
+  }
+
+  .ff-top-actions {
+    gap: 6px;
+  }
+
+  .ff-search {
+    width: 38px;
+    padding: 0 10px;
+  }
+
+  .ff-search input {
+    width: 0;
+  }
+
+  .ff-search:focus-within {
+    position: absolute;
+    left: 55px;
+    right: 10px;
+    width: auto;
+    z-index: 3;
+    background: #faf7f0;
+  }
+
+  .ff-search:focus-within input {
+    width: 100%;
+  }
+
+  .ff-ranges,
+  .ff-company {
+    display: none;
+  }
+
+  .ff-icon-button {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ff-profile {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ff-dashboard,
+  .ff-map-page {
+    padding: 20px 13px;
+  }
+
+  .ff-section-heading {
+    align-items: flex-start;
+    gap: 12px;
+    flex-direction: column;
+  }
+
+  .ff-section-heading h1 {
+    font-size: 27px;
+  }
+
+  .ff-demo-meta {
+    flex-wrap: wrap;
+  }
+
+  .ff-dashboard-grid,
+  .ff-lower-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-command-card {
+    padding: 17px 14px;
+    min-height: 0;
+  }
+
+  .ff-operational-row {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .ff-big-number {
+    font-size: 85px;
+  }
+
+  .ff-operational-copy h2 {
+    font-size: 25px;
+  }
+
+  .ff-operational-copy p {
+    font-size: 13px;
+  }
+
+  .ff-total {
+    min-width: 100%;
+    border-left: 0;
+    border-top: 1px solid #d8cfc1;
+    text-align: left;
+    padding: 10px 0 0;
+    display: flex;
+    align-items: center;
     gap: 10px;
   }
 
-  .page-heading h1 {
-    font-size: 23px;
+  .ff-total strong {
+    font-size: 30px;
   }
 
-  .stats-grid,
-  .charts-grid,
-  .tables-grid,
-  .quick-actions {
-    grid-template-columns: minmax(0, 1fr);
+  .ff-fleet-squares {
+    gap: 2px;
   }
 
-  .stat-card {
-    padding: 14px;
+  .ff-legend {
+    gap: 9px;
   }
 
-  .vehicle-chart-area {
-    gap: 18px;
+  .ff-legend span {
+    font-size: 10px;
+  }
+
+  .ff-mini-stats>div {
+    padding-right: 6px;
+  }
+
+  .ff-mini-stats>div+div {
+    padding-left: 9px;
+  }
+
+  .ff-mini-stats strong {
+    font-size: 34px;
+  }
+
+  .ff-mini-stats span {
+    font-size: 9px;
+  }
+
+  .ff-right-stack {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+  }
+
+  .ff-map-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ff-map-heading>div:first-child {
+    gap: 8px;
+  }
+
+  .ff-map-heading h1 {
+    font-size: 29px;
+  }
+
+  .ff-map-heading p {
+    width: 100%;
+    margin: 0;
+  }
+
+  .ff-map-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ff-map-toolbar>span {
+    margin-left: 0;
+  }
+
+  .ff-map-search {
+    width: 100%;
+  }
+
+  .ff-map-layout {
+    grid-template-columns: 1fr;
+    padding: 5px;
+  }
+
+  .ff-map-canvas,
+  .ff-map-canvas .leaflet-container {
+    min-height: 430px;
+  }
+
+  .ff-selected-panel {
+    padding: 15px;
+  }
+
+  .ff-connection {
+    flex-wrap: wrap;
+  }
+
+  .ff-connection button {
+    margin-left: 0;
+  }
+}
+
+/* =====================================
+   FASTFLEET - READABILITY IMPROVEMENT
+===================================== */
+
+/* General text */
+.ff-dashboard {
+  font-size: 16px;
+}
+
+.ff-dashboard p {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* Dashboard headings */
+.ff-section-heading h1 {
+  font-size: 40px;
+}
+
+.ff-card-heading h3 {
+  font-size: 27px;
+}
+
+/* Labels and descriptions */
+.ff-card-eyebrow,
+.ff-command-top,
+.ff-card-heading small,
+.ff-section-heading small {
+  font-size: 13px;
+}
+
+/* Dashboard tables */
+.ff-data-card th {
+  font-size: 13px;
+}
+
+.ff-data-card td {
+  font-size: 15px;
+  padding: 17px 12px;
+}
+
+.ff-data-card td b {
+  font-size: 14px;
+}
+
+/* Status labels */
+.ff-status {
+  font-size: 13px;
+}
+
+/* Operational statistics */
+.ff-mini-stats small {
+  font-size: 13px;
+}
+
+.ff-mini-stats strong {
+  font-size: 55px;
+}
+
+.ff-mini-stats span {
+  font-size: 13px;
+}
+
+/* Alerts */
+.ff-alert-row b {
+  font-size: 15px;
+}
+
+.ff-alert-row p {
+  font-size: 14px;
+}
+
+.ff-alert-row time {
+  font-size: 12px;
+}
+
+/* AI insights */
+.ff-insights-card li {
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+/* Maintenance records */
+.ff-maint-row b {
+  font-size: 15px;
+}
+
+.ff-maint-row small {
+  font-size: 13px;
+}
+
+/* Top navigation */
+.ff-top-title strong {
+  font-size: 18px;
+}
+
+.ff-top-title span {
+  font-size: 14px;
+}
+
+/* Fleet Map text */
+.ff-selected-panel>p,
+.ff-vehicle-details b {
+  font-size: 14px;
+}
+
+.ff-vehicle-details small {
+  font-size: 12px;
+}
+
+.ff-filter-list button {
+  font-size: 13px;
+}
+
+.ff-map-legend span {
+  font-size: 13px;
+}
+
+/* Keep smaller screens readable */
+@media (max-width: 760px) {
+  .ff-data-card td {
+    font-size: 13px;
+  }
+
+  .ff-section-heading h1 {
+    font-size: 30px;
+  }
+
+  .ff-mini-stats strong {
+    font-size: 38px;
+  }
+}
+/* =========================================
+   FASTFLEET - DESKTOP TEXT READABILITY FIX
+========================================= */
+
+@media (min-width: 761px) {
+
+  /* Main dashboard heading */
+  .ff-section-heading h1 {
+    font-size: 44px !important;
+  }
+
+  .ff-section-heading p {
+    font-size: 17px !important;
+  }
+
+  /* Small section labels */
+  .ff-section-heading small,
+  .ff-command-top,
+  .ff-card-eyebrow,
+  .ff-card-heading small {
+    font-size: 14px !important;
+  }
+
+  /* Fleet overview */
+  .ff-operational-copy h2 {
+    font-size: 38px !important;
+  }
+
+  .ff-operational-copy p {
+    font-size: 17px !important;
+  }
+
+  .ff-operational-copy small {
+    font-size: 15px !important;
+  }
+
+  .ff-total small,
+  .ff-total span {
+    font-size: 14px !important;
+  }
+
+  /* Fleet statistics */
+  .ff-mini-stats small {
+    font-size: 14px !important;
+  }
+
+  .ff-mini-stats strong {
+    font-size: 58px !important;
+  }
+
+  .ff-mini-stats span {
+    font-size: 14px !important;
+  }
+
+  .ff-legend span {
+    font-size: 15px !important;
+  }
+
+  .ff-square-note {
+    font-size: 14px !important;
+  }
+
+  /* Critical alerts */
+  .ff-alert-total span {
+    font-size: 16px !important;
+  }
+
+  .ff-alert-row b {
+    font-size: 15px !important;
+  }
+
+  .ff-alert-row p {
+    font-size: 15px !important;
+  }
+
+  .ff-alert-row time {
+    font-size: 13px !important;
+  }
+
+  /* AI insights */
+  .ff-insights-card li {
+    font-size: 16px !important;
+    line-height: 1.8 !important;
+  }
+
+  .ff-demo-disclaimer {
+    font-size: 13px !important;
+  }
+
+  /* Fleet register and maintenance */
+  .ff-card-heading h3 {
+    font-size: 29px !important;
+  }
+
+  .ff-card-heading p {
+    font-size: 15px !important;
+  }
+
+  .ff-data-card th {
+    font-size: 13px !important;
+  }
+
+  .ff-data-card td {
+    font-size: 15px !important;
+  }
+
+  .ff-data-card td b {
+    font-size: 14px !important;
+  }
+
+  .ff-status {
+    font-size: 13px !important;
+  }
+
+  .ff-maint-row b {
+    font-size: 15px !important;
+  }
+
+  .ff-maint-row small,
+  .ff-maint-row em {
+    font-size: 13px !important;
+  }
+
+  .ff-cost-line {
+    font-size: 15px !important;
+  }
+
+  /* General dashboard paragraphs */
+  .ff-dashboard p {
+    line-height: 1.7 !important;
+  }
+}
+/* =========================================
+   FASTFLEET - GLOBAL READABILITY UPDATE
+========================================= */
+
+@media (min-width: 761px) {
+
+  /* Sidebar */
+  .ff-nav-item {
+    font-size: 15px !important;
+  }
+
+  .ff-nav-item.active {
+    font-size: 15px !important;
+  }
+
+  .ff-nav-label {
+    font-size: 13px !important;
+  }
+
+  /* Top navigation */
+  .ff-top-title strong {
+    font-size: 20px !important;
+  }
+
+  .ff-top-title span {
+    font-size: 15px !important;
+  }
+
+  .ff-company,
+  .ff-search input,
+  .ff-ranges button {
+    font-size: 14px !important;
+  }
+
+  /* Main headings */
+  .ff-section-heading h1,
+  .ff-map-heading h1 {
+    font-size: 46px !important;
+  }
+
+  .ff-section-heading p,
+  .ff-map-heading p {
+    font-size: 17px !important;
+  }
+
+  /* Labels */
+  .ff-section-heading small,
+  .ff-map-heading > div > small,
+  .ff-command-top,
+  .ff-card-eyebrow,
+  .ff-card-heading small,
+  .ff-selected-panel > small,
+  .ff-soc-label small,
+  .ff-vehicle-details small {
+    font-size: 13px !important;
+  }
+
+  /* Dashboard cards */
+  .ff-card-heading h3 {
+    font-size: 30px !important;
+  }
+
+  .ff-alert-total span,
+  .ff-alert-row b,
+  .ff-alert-row p,
+  .ff-insights-card li {
+    font-size: 16px !important;
+  }
+
+  /* Tables */
+  .ff-data-card th {
+    font-size: 14px !important;
+  }
+
+  .ff-data-card td {
+    font-size: 16px !important;
+    padding: 17px 12px !important;
+  }
+
+  /* Fleet map */
+  .ff-filter-list button {
+    font-size: 14px !important;
+  }
+
+  .ff-map-toolbar > span,
+  .ff-map-legend span {
+    font-size: 14px !important;
+  }
+
+  .ff-selected-panel > p {
+    font-size: 15px !important;
+  }
+
+  .ff-vehicle-details b {
+    font-size: 15px !important;
+  }
+
+  .ff-panel-buttons button {
+    font-size: 14px !important;
+  }
+}
+
+/* Mobile readability */
+@media (max-width: 760px) {
+  .ff-section-heading h1 {
+    font-size: 32px !important;
+  }
+
+  .ff-section-heading p,
+  .ff-map-heading p {
+    font-size: 15px !important;
+  }
+
+  .ff-card-heading h3 {
+    font-size: 25px !important;
+  }
+
+  .ff-data-card td {
+    font-size: 14px !important;
+  }
+
+  .ff-insights-card li,
+  .ff-alert-row p {
+    font-size: 14px !important;
+  }
+}
+
+/* =========================================
+   FASTFLEET - COLLAPSIBLE HOVER SIDEBAR
+========================================= */
+
+@media (min-width: 761px) {
+
+  /* Compact sidebar by default */
+  .ff-sidebar {
+    width: 66px !important;
+    overflow-x: hidden;
+    overflow-y: auto;
+    transition: width 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  /* Expand over the dashboard on hover */
+  .ff-sidebar:hover {
+    width: 245px !important;
+    box-shadow: 8px 0 25px rgba(48, 41, 35, 0.13);
+  }
+
+  /* Brand */
+  .ff-brand {
+    justify-content: center !important;
+    padding: 0 12px !important;
+    gap: 12px;
+  }
+
+  .ff-brand > div:nth-child(2) {
+    display: none !important;
+  }
+
+  .ff-sidebar:hover .ff-brand {
+    justify-content: flex-start !important;
+    padding: 0 15px !important;
+  }
+
+  .ff-sidebar:hover .ff-brand > div:nth-child(2) {
+    display: flex !important;
+    flex-direction: column;
+  }
+
+  /* Workspace label */
+  .ff-nav-label {
+    display: none !important;
+  }
+
+  .ff-sidebar:hover .ff-nav-label {
+    display: block !important;
+  }
+
+  /* Navigation icons */
+  .ff-nav-item,
+  .ff-nav-item:not(.active),
+  .ff-nav-item.active {
+    width: 46px;
+    height: 43px;
+    margin: 6px auto !important;
+    padding: 10px !important;
+    justify-content: center;
+    gap: 12px;
+    font-size: 0 !important;
+    overflow: hidden;
+    flex-shrink: 0;
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+
+  .ff-nav-item svg {
+    flex: none;
+    width: 17px;
+    height: 17px;
+  }
+
+  /* Full navigation labels on hover */
+  .ff-sidebar:hover .ff-nav-item,
+  .ff-sidebar:hover .ff-nav-item:not(.active),
+  .ff-sidebar:hover .ff-nav-item.active {
+    width: calc(100% - 20px);
+    margin: 6px 10px !important;
+    padding: 12px 10px !important;
+    justify-content: flex-start;
+    font-size: 14px !important;
+  }
+
+  /* Map tag */
+  .ff-map-tag {
+    display: none !important;
+  }
+
+  .ff-sidebar:hover .ff-map-tag {
+    display: inline-block !important;
+  }
+
+  /* Bottom help and user section */
+  .ff-sidebar-bottom {
+    display: none !important;
+  }
+
+  .ff-sidebar:hover .ff-sidebar-bottom {
+    display: block !important;
+    margin-top: auto;
+    padding: 12px 11px;
+  }
+
+  .ff-sidebar:hover .ff-help,
+  .ff-sidebar:hover .ff-user {
+    display: flex;
+  }
+
+  .ff-sidebar:hover .ff-workspace-foot {
+    display: block;
+  }
+
+  /* Dashboard remains stationary */
+  .ff-main {
+    margin-left: 66px !important;
+    transition: none !important;
+  }
+
+  /* Keep mobile menu behaviour unchanged */
+  .ff-menu-button {
+    display: none;
   }
 }
