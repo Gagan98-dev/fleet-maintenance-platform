@@ -1,96 +1,326 @@
 
-import './FleetUtilisation.css';
+import { useEffect, useMemo, useState } from "react";
+import {
+  RefreshCw,
+  Truck,
+  Activity,
+  Gauge,
+  BatteryCharging,
+  AlertCircle,
+} from "lucide-react";
+import "./FleetUtilisation.css";
+
+const API = "/api";
+
+function formatNumber(value, digits = 1) {
+  const number = Number(value);
+  return Number.isFinite(number)
+    ? number.toLocaleString("en-IN", {
+        maximumFractionDigits: digits,
+      })
+    : "—";
+}
+
+function formatCurrency(value) {
+  const number = Number(value);
+  return Number.isFinite(number)
+    ? `₹${number.toLocaleString("en-IN", {
+        maximumFractionDigits: 2,
+      })}`
+    : "—";
+}
 
 function FleetUtilisation() {
-  const fleetData = [
-    { category: 'Two Wheelers', total: 50, active: 40, km: 62, efficiency: 30 },
-    { category: 'Three Wheelers', total: 35, active: 28, km: 88, efficiency: 60 },
-    { category: 'Cars', total: 25, active: 20, km: 96, efficiency: 150 },
-    { category: 'Vans', total: 20, active: 15, km: 118, efficiency: 170 },
-    { category: 'Buses', total: 10, active: 7, km: 170, efficiency: 320 },
-  ];
+  const [utilisationData, setUtilisationData] = useState(null);
+  const [vehicles, setVehicles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const totalVehicles = fleetData.reduce(
-    (sum, item) => sum + item.total, 0
+  async function loadFleetData() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const [utilisationResponse, performanceResponse] =
+        await Promise.all([
+          fetch(`${API}/analytics/utilisation`),
+          fetch(`${API}/analytics/vehicle-performance`),
+        ]);
+
+      if (!utilisationResponse.ok || !performanceResponse.ok) {
+        throw new Error("Unable to load fleet analytics.");
+      }
+
+      const utilisation = await utilisationResponse.json();
+      const performance = await performanceResponse.json();
+
+      setUtilisationData(utilisation);
+      setVehicles(
+        Array.isArray(performance.vehicles)
+          ? performance.vehicles
+          : []
+      );
+    } catch (err) {
+      setError(err.message || "Unable to connect to the backend.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadFleetData();
+  }, []);
+
+  const totalVehicles = Number(
+    utilisationData?.total_vehicles || 0
   );
 
-  const activeVehicles = fleetData.reduce(
-    (sum, item) => sum + item.active, 0
+  const activeVehicles = Number(
+    utilisationData?.active_vehicles || 0
   );
 
-  const inactiveVehicles = totalVehicles - activeVehicles;
+  const chargingVehicles = Number(
+    utilisationData?.charging_vehicles || 0
+  );
 
-  const utilisation = totalVehicles
-    ? Math.round((activeVehicles / totalVehicles) * 100)
-    : 0;
+  const maintenanceVehicles = Number(
+    utilisationData?.maintenance_vehicles || 0
+  );
 
-  const weeklyData = [
-    { day: 'Mon', value: 62 },
-    { day: 'Tue', value: 68 },
-    { day: 'Wed', value: 65 },
-    { day: 'Thu', value: 74 },
-    { day: 'Fri', value: 78 },
-    { day: 'Sat', value: 82 },
-    { day: 'Sun', value: 75 },
-  ];
+  const idleVehicles = Number(
+    utilisationData?.idle_vehicles || 0
+  );
+
+  const utilisation = Number(
+    utilisationData?.fleet_utilisation_percentage || 0
+  );
+
+  const vehicleCategories = useMemo(() => {
+    const grouped = {};
+
+    vehicles.forEach((vehicle) => {
+      const category = vehicle.model || "Other";
+
+      if (!grouped[category]) {
+        grouped[category] = {
+          category,
+          total: 0,
+          active: 0,
+          energy: 0,
+          cost: 0,
+        };
+      }
+
+      grouped[category].total += 1;
+
+      if (
+        String(vehicle.status || "").toLowerCase() === "active"
+      ) {
+        grouped[category].active += 1;
+      }
+
+      grouped[category].energy += Number(
+        vehicle.energy_consumed_kwh || 0
+      );
+
+      grouped[category].cost += Number(
+        vehicle.charging_cost || 0
+      );
+    });
+
+    return Object.values(grouped);
+  }, [vehicles]);
+
+  const totalEnergy = vehicles.reduce(
+    (sum, vehicle) =>
+      sum + Number(vehicle.energy_consumed_kwh || 0),
+    0
+  );
+
+  const totalChargingCost = vehicles.reduce(
+    (sum, vehicle) =>
+      sum + Number(vehicle.charging_cost || 0),
+    0
+  );
 
   return (
     <div className="fleet-utilisation-page">
-
       <div className="fu-heading">
         <div>
-          <span className="fu-eyebrow">FLEET ANALYTICS / 07</span>
+          <span className="fu-eyebrow">
+            FLEET ANALYTICS / 07
+          </span>
+
           <h2>Fleet Utilisation</h2>
-          <p>Monitor vehicle usage and overall fleet performance.</p>
+
+          <p>
+            Monitor registered vehicles, operational status and
+            vehicle-level performance.
+          </p>
         </div>
-        <span className="fu-demo-label">DEMO DATA</span>
+
+        <button
+          type="button"
+          className="fu-refresh"
+          onClick={loadFleetData}
+          disabled={loading}
+        >
+          <RefreshCw size={15} />
+          {loading ? "Refreshing..." : "Refresh"}
+        </button>
       </div>
 
-      <div className="fu-summary-grid">
+      {error && (
+        <div className="fu-footnote">
+          <AlertCircle size={16} />
+          {error}
+        </div>
+      )}
 
+      <div className="fu-summary-grid">
         <div className="fu-card">
-          <span className="fu-card-label">TOTAL VEHICLES</span>
-          <h3>{totalVehicles}</h3>
+          <span className="fu-card-label">
+            TOTAL VEHICLES
+          </span>
+          <h3>{loading ? "..." : totalVehicles}</h3>
           <p>Registered fleet</p>
         </div>
 
         <div className="fu-card">
-          <span className="fu-card-label">ACTIVE VEHICLES</span>
-          <h3 className="fu-green">{activeVehicles}</h3>
-          <p>Currently active in sample data</p>
+          <span className="fu-card-label">
+            ACTIVE VEHICLES
+          </span>
+          <h3 className="fu-green">
+            {loading ? "..." : activeVehicles}
+          </h3>
+          <p>Currently operational</p>
         </div>
 
         <div className="fu-card">
-          <span className="fu-card-label">INACTIVE VEHICLES</span>
-          <h3 className="fu-orange">{inactiveVehicles}</h3>
-          <p>Currently not in operation</p>
+          <span className="fu-card-label">
+            IDLE VEHICLES
+          </span>
+          <h3 className="fu-orange">
+            {loading ? "..." : idleVehicles}
+          </h3>
+          <p>Not currently operational</p>
         </div>
 
         <div className="fu-card">
-          <span className="fu-card-label">FLEET UTILISATION</span>
-          <h3>{utilisation}%</h3>
+          <span className="fu-card-label">
+            FLEET UTILISATION
+          </span>
+          <h3>
+            {loading ? "..." : `${formatNumber(utilisation)}%`}
+          </h3>
+
           <div className="fu-progress-track">
             <div
               className="fu-progress-fill"
-              style={{ width: `${utilisation}%` }}
+              style={{
+                width: `${Math.max(0, Math.min(100, utilisation))}%`,
+              }}
             />
           </div>
-          <p>Active fleet percentage</p>
-        </div>
 
+          <p>Operational fleet percentage</p>
+        </div>
       </div>
 
       <section className="fu-panel">
         <div className="fu-panel-heading">
           <div>
-            <span className="fu-section-label">FLEET BREAKDOWN</span>
-            <h3>Vehicle Category Distribution</h3>
+            <span className="fu-section-label">
+              OPERATIONAL STATUS
+            </span>
+            <h3>Fleet Status Overview</h3>
           </div>
-          <span className="fu-total-label">{totalVehicles} vehicles</span>
+
+          <span className="fu-total-label">
+            {totalVehicles} vehicles
+          </span>
         </div>
 
         <div className="fu-category-list">
-          {fleetData.map((item) => (
+          {[
+            {
+              label: "Active",
+              value: activeVehicles,
+              color: "fu-category-fill",
+            },
+            {
+              label: "Charging",
+              value: chargingVehicles,
+              color: "fu-category-fill",
+            },
+            {
+              label: "Under Maintenance",
+              value: maintenanceVehicles,
+              color: "fu-category-fill",
+            },
+            {
+              label: "Idle",
+              value: idleVehicles,
+              color: "fu-category-fill",
+            },
+          ].map((item) => (
+            <div className="fu-category-row" key={item.label}>
+              <div className="fu-category-info">
+                <span>{item.label}</span>
+                <strong>{item.value} vehicles</strong>
+              </div>
+
+              <div className="fu-progress-track">
+                <div
+                  className={item.color}
+                  style={{
+                    width: `${
+                      totalVehicles
+                        ? (item.value / totalVehicles) * 100
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="fu-summary-grid">
+        <div className="fu-card">
+          <span className="fu-card-label">
+            <BatteryCharging size={14} /> ENERGY CONSUMED
+          </span>
+          <h3>{loading ? "..." : `${formatNumber(totalEnergy)} kWh`}</h3>
+          <p>From recorded charging sessions</p>
+        </div>
+
+        <div className="fu-card">
+          <span className="fu-card-label">
+            <Activity size={14} /> CHARGING EXPENDITURE
+          </span>
+          <h3>{loading ? "..." : formatCurrency(totalChargingCost)}</h3>
+          <p>Recorded charging cost</p>
+        </div>
+      </div>
+
+      <section className="fu-panel">
+        <div className="fu-panel-heading">
+          <div>
+            <span className="fu-section-label">
+              VEHICLE DISTRIBUTION
+            </span>
+            <h3>Registered Vehicle Models</h3>
+          </div>
+
+          <span className="fu-total-label">
+            {vehicleCategories.length} models
+          </span>
+        </div>
+
+        <div className="fu-category-list">
+          {vehicleCategories.map((item) => (
             <div className="fu-category-row" key={item.category}>
               <div className="fu-category-info">
                 <span>{item.category}</span>
@@ -101,80 +331,106 @@ function FleetUtilisation() {
                 <div
                   className="fu-category-fill"
                   style={{
-                    width: `${(item.total / totalVehicles) * 100}%`
+                    width: `${
+                      totalVehicles
+                        ? (item.total / totalVehicles) * 100
+                        : 0
+                    }%`,
                   }}
                 />
               </div>
             </div>
           ))}
+
+          {!loading && vehicleCategories.length === 0 && (
+            <p>No registered vehicle records available.</p>
+          )}
         </div>
       </section>
 
       <section className="fu-panel">
         <div className="fu-panel-heading">
           <div>
-            <span className="fu-section-label">WEEKLY OVERVIEW</span>
-            <h3>Weekly Utilisation Trend</h3>
-          </div>
-          <span className="fu-total-label">Last 7 days</span>
-        </div>
-
-        <div className="fu-chart">
-          {weeklyData.map((item) => (
-            <div className="fu-chart-column" key={item.day}>
-              <strong>{item.value}%</strong>
-              <div className="fu-chart-bar-area">
-                <div
-                  className="fu-chart-bar"
-                  style={{ height: `${item.value}%` }}
-                />
-              </div>
-              <span>{item.day}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="fu-panel">
-        <div className="fu-panel-heading">
-          <div>
-            <span className="fu-section-label">PERFORMANCE DETAILS</span>
+            <span className="fu-section-label">
+              PERFORMANCE DETAILS
+            </span>
             <h3>Vehicle Performance</h3>
           </div>
-          <span className="fu-total-label">By category</span>
+
+          <span className="fu-total-label">
+            Database records
+          </span>
         </div>
 
         <div className="fu-table-wrapper">
           <table className="fu-table">
             <thead>
               <tr>
-                <th>Category</th>
-                <th>Total</th>
-                <th>Active</th>
-                <th>Avg. km/day</th>
-                <th>Efficiency (Wh/km)</th>
+                <th>Vehicle</th>
+                <th>Model</th>
+                <th>Status</th>
+                <th>Battery SOC</th>
+                <th>Battery SOH</th>
+                <th>Range</th>
+                <th>Energy</th>
+                <th>Charging Cost</th>
               </tr>
             </thead>
 
             <tbody>
-              {fleetData.map((item) => (
-                <tr key={item.category}>
-                  <td>{item.category}</td>
-                  <td>{item.total}</td>
-                  <td>{item.active}</td>
-                  <td>{item.km}</td>
-                  <td>{item.efficiency}</td>
+              {vehicles.map((vehicle) => (
+                <tr key={vehicle.vehicle_id}>
+                  <td>{vehicle.vehicle_number}</td>
+                  <td>{vehicle.model}</td>
+                  <td>{vehicle.status}</td>
+
+                  <td>
+                    {vehicle.battery_data_available
+                      ? `${formatNumber(vehicle.battery_soc)}%`
+                      : "—"}
+                  </td>
+
+                  <td>
+                    {vehicle.battery_data_available
+                      ? `${formatNumber(vehicle.battery_soh)}%`
+                      : "—"}
+                  </td>
+
+                  <td>
+                    {vehicle.battery_data_available
+                      ? `${formatNumber(vehicle.estimated_range_km)} km`
+                      : "—"}
+                  </td>
+
+                  <td>
+                    {formatNumber(vehicle.energy_consumed_kwh)} kWh
+                  </td>
+
+                  <td>
+                    {formatCurrency(vehicle.charging_cost)}
+                  </td>
                 </tr>
               ))}
+
+              {!loading && vehicles.length === 0 && (
+                <tr>
+                  <td colSpan="8">
+                    No vehicle performance records available.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
       </section>
 
       <p className="fu-footnote">
-        Note: Values shown are sample demonstration data and are not live fleet readings.
+        <Truck size={15} />
+        Fleet status and performance are retrieved from the FastFleet
+        backend. Battery and energy readings include simulated
+        demonstration telemetry, not live EV measurements. Historical
+        weekly utilisation data is not currently available.
       </p>
-
     </div>
   );
 }

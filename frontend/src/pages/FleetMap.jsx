@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, Plus, Minus, Crosshair } from "lucide-react";
 
 import {
@@ -23,6 +23,25 @@ const demoVehicles = [
   { position: [13.0100, 77.5400], soc: 54, soh: 90, temperature: 35, speed: 0, odometer: "51,003", route: "R-11", depot: "Peenya" },
 ];
 
+const vehicleFilters = [
+  "ALL",
+  "TWO-WHEELERS",
+  "THREE-WHEELERS",
+  "CARS",
+  "VANS",
+  "BUSES",
+  "TRUCKS",
+];
+
+const statusFilters = [
+  "Vehicles",
+  "Demo Locations",
+  "Operational",
+  "Charging",
+  "Idle",
+  "Maintenance",
+];
+
 function MapRecenter({ center }) {
   const map = useMap();
 
@@ -31,6 +50,70 @@ function MapRecenter({ center }) {
   }, [center, map]);
 
   return null;
+}
+
+function matchesVehicleType(vehicle, selectedFilter) {
+  if (selectedFilter === "ALL") return true;
+
+  const type = (vehicle.vehicle_type || "").toLowerCase();
+
+  switch (selectedFilter) {
+    case "TWO-WHEELERS":
+      return (
+        type.includes("two") ||
+        type.includes("2-wheel") ||
+        type.includes("motorcycle") ||
+        type.includes("bike")
+      );
+
+    case "THREE-WHEELERS":
+      return (
+        type.includes("three") ||
+        type.includes("3-wheel") ||
+        type.includes("auto")
+      );
+
+    case "CARS":
+      return type.includes("car") || type.includes("sedan");
+
+    case "VANS":
+      return type.includes("van");
+
+    case "BUSES":
+      return type.includes("bus");
+
+    case "TRUCKS":
+      return type.includes("truck") || type.includes("lorry");
+
+    default:
+      return true;
+  }
+}
+
+function matchesStatus(vehicle, selectedStatus) {
+  const status = (vehicle.status || "").toLowerCase();
+
+  switch (selectedStatus) {
+    case "Operational":
+      return status.includes("active") || status.includes("operational");
+
+    case "Charging":
+      return status.includes("charg");
+
+    case "Idle":
+      return (
+        status.includes("idle") ||
+        status.includes("inactive")
+      );
+
+    case "Maintenance":
+      return status.includes("maint");
+
+    case "Vehicles":
+    case "Demo Locations":
+    default:
+      return true;
+  }
 }
 
 function FleetMap({
@@ -43,6 +126,8 @@ function FleetMap({
   setSelected,
   setPage,
 }) {
+  const [statusFilter, setStatusFilter] = useState("Vehicles");
+
   const mapVehicles = useMemo(() => {
     return vehicles.map((v, i) => {
       const sample = demoVehicles[i % demoVehicles.length];
@@ -63,35 +148,77 @@ function FleetMap({
   }, [vehicles]);
 
   const filteredMapVehicles = useMemo(() => {
-    return mapVehicles.filter(v => {
-      const type = (v.vehicle_type || "").toLowerCase();
+    const query = mapSearch.toLowerCase().trim();
 
-      const typeMatch =
-        filter === "ALL" ||
-        (filter === "TWO-WHEELERS" && type.includes("two")) ||
-        (filter === "THREE-WHEELERS" && type.includes("three")) ||
-        (filter === "CARS" && type.includes("car")) ||
-        (filter === "VANS" && type.includes("van")) ||
-        (filter === "BUSES" && type.includes("bus"));
+    return mapVehicles.filter((vehicle) => {
+      const typeMatch = matchesVehicleType(vehicle, filter);
+      const statusMatch = matchesStatus(vehicle, statusFilter);
 
-      const query = mapSearch.toLowerCase();
+      const searchMatch = [
+        vehicle.vehicle_number,
+        vehicle.model,
+        vehicle.driver,
+        vehicle.vehicle_type,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query);
 
-      const searchMatch =
-        `${v.vehicle_number} ${v.model} ${v.driver}`
-          .toLowerCase()
-          .includes(query);
-
-      return typeMatch && searchMatch;
+      return typeMatch && statusMatch && searchMatch;
     });
-  }, [mapVehicles, filter, mapSearch]);
+  }, [mapVehicles, filter, statusFilter, mapSearch]);
 
   const selectedMapVehicle =
-    filteredMapVehicles.find(v => v.id === selected?.id) ||
+    filteredMapVehicles.find((v) => v.id === selected?.id) ||
     filteredMapVehicles[0] ||
     null;
 
+  const handleVehicleFilter = (item) => {
+    setFilter(item);
+    setStatusFilter("Vehicles");
+    setSelected(null);
+  };
+
+  const handleStatusFilter = (item) => {
+    setStatusFilter(item);
+    setFilter("ALL");
+    setSelected(null);
+  };
+
+  const getMarkerColor = (status) => {
+    const value = (status || "").toLowerCase();
+
+    if (value.includes("maint")) return "#b18b64";
+    if (value.includes("charg")) return "#6d8981";
+    if (value.includes("idle") || value.includes("inactive")) return "#b18b64";
+
+    return "#82988c";
+  };
+
   return (
     <section className="ff-map-page">
+      <style>{`
+        .ff-map-legend .legend-status {
+          cursor: pointer;
+          border: 1px solid transparent;
+          background: transparent;
+          font: inherit;
+          transition: all 0.2s ease;
+        }
+
+        .ff-map-legend .legend-status:hover {
+          border-color: #542638;
+          color: #542638;
+        }
+
+        .ff-map-legend .legend-status.active {
+          background: #542638;
+          color: #fff;
+          border-color: #542638;
+          border-radius: 6px;
+        }
+      `}</style>
+
       <div className="ff-map-heading">
         <div>
           <small>02</small>
@@ -101,18 +228,20 @@ function FleetMap({
             No live GPS is connected.
           </p>
         </div>
+
         <div className="ff-demo-pill">DEMO LOCATIONS</div>
       </div>
 
       <div className="ff-map-toolbar">
         <div className="ff-filter-list">
-          {["ALL", "TWO-WHEELERS", "THREE-WHEELERS", "CARS", "VANS", "BUSES"].map(f => (
+          {vehicleFilters.map((item) => (
             <button
-              key={f}
-              className={filter === f ? "active" : ""}
-              onClick={() => setFilter(f)}
+              key={item}
+              type="button"
+              className={filter === item ? "active" : ""}
+              onClick={() => handleVehicleFilter(item)}
             >
-              {f}
+              {item}
             </button>
           ))}
         </div>
@@ -125,7 +254,7 @@ function FleetMap({
           <Search size={15} />
           <input
             value={mapSearch}
-            onChange={e => setMapSearch(e.target.value)}
+            onChange={(e) => setMapSearch(e.target.value)}
             placeholder="Find vehicle or driver"
           />
         </label>
@@ -148,20 +277,18 @@ function FleetMap({
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
-            {filteredMapVehicles.map(v => (
+            {filteredMapVehicles.map((v) => (
               <CircleMarker
                 key={v.id}
                 center={v.position}
                 radius={selectedMapVehicle?.id === v.id ? 9 : 6}
                 pathOptions={{
-                  color: selectedMapVehicle?.id === v.id ? "#542638" : "#f8f4eb",
+                  color:
+                    selectedMapVehicle?.id === v.id
+                      ? "#542638"
+                      : "#f8f4eb",
                   weight: selectedMapVehicle?.id === v.id ? 3 : 2,
-                  fillColor:
-                    (v.status || "").toLowerCase().includes("maint")
-                      ? "#b18b64"
-                      : (v.status || "").toLowerCase().includes("charg")
-                        ? "#6d8981"
-                        : "#82988c",
+                  fillColor: getMarkerColor(v.status),
                   fillOpacity: 1,
                 }}
                 eventHandlers={{
@@ -174,20 +301,46 @@ function FleetMap({
           </MapContainer>
 
           <div className="ff-map-controls">
-            <button onClick={() => document.querySelector(".leaflet-control-zoom-in")?.click()}>
+            <button
+              type="button"
+              onClick={() =>
+                document.querySelector(".leaflet-control-zoom-in")?.click()
+              }
+            >
               <Plus size={17} />
             </button>
-            <button onClick={() => document.querySelector(".leaflet-control-zoom-out")?.click()}>
+
+            <button
+              type="button"
+              onClick={() =>
+                document.querySelector(".leaflet-control-zoom-out")?.click()
+              }
+            >
               <Minus size={17} />
             </button>
-            <button onClick={() => setSelected(filteredMapVehicles[0] || null)}>
+
+            <button
+              type="button"
+              onClick={() => setSelected(filteredMapVehicles[0] || null)}
+            >
               <Crosshair size={16} />
             </button>
           </div>
 
           <div className="ff-map-legend">
-            {["Vehicles", "Demo locations", "Operational", "Charging", "Idle", "Maintenance"].map(l => (
-              <span key={l} className="legend-status">{l}</span>
+            {statusFilters.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={`legend-status ${
+                  statusFilter === item ? "active" : ""
+                }`}
+                onClick={() => handleStatusFilter(item)}
+                aria-pressed={statusFilter === item}
+                title={`Show ${item.toLowerCase()}`}
+              >
+                {item}
+              </button>
             ))}
           </div>
         </div>
@@ -196,7 +349,9 @@ function FleetMap({
           {selectedMapVehicle ? (
             <>
               <small>SELECTED BACKEND VEHICLE</small>
+
               <h3>{selectedMapVehicle.vehicle_number}</h3>
+
               <p>
                 <b>{selectedMapVehicle.model}</b> · {selectedMapVehicle.vehicle_type}
               </p>
@@ -215,7 +370,11 @@ function FleetMap({
                 {Array.from({ length: 10 }, (_, i) => (
                   <i
                     key={i}
-                    className={i < Math.round(selectedMapVehicle.soc / 10) ? "filled" : ""}
+                    className={
+                      i < Math.round(selectedMapVehicle.soc / 10)
+                        ? "filled"
+                        : ""
+                    }
                   />
                 ))}
               </div>
@@ -232,8 +391,16 @@ function FleetMap({
               </div>
 
               <div className="ff-panel-buttons">
-                <button onClick={() => setPage("dashboard")}>Dashboard</button>
-                <button onClick={() => alert("Dispatch actions will be connected in a later module.")}>
+                <button onClick={() => setPage("dashboard")} type="button">
+                  Dashboard
+                </button>
+
+                <button
+                  onClick={() =>
+                    alert("Dispatch actions will be connected in a later module.")
+                  }
+                  type="button"
+                >
                   Dispatch
                 </button>
               </div>
@@ -248,7 +415,9 @@ function FleetMap({
             <div className="ff-empty">
               {mapVehicles.length === 0
                 ? "No vehicles are registered in the backend yet."
-                : "No vehicles match this filter or search."}
+                : filteredMapVehicles.length === 0
+                  ? `No ${statusFilter.toLowerCase()} vehicles match the current filters.`
+                  : "Select a vehicle marker to view its details."}
             </div>
           )}
         </aside>

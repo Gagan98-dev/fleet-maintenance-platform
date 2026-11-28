@@ -1,251 +1,440 @@
-﻿import { useMemo, useState } from "react";
+﻿
+import { useEffect, useMemo, useState } from "react";
 import {
-  ResponsiveContainer, ComposedChart, BarChart, Bar, Line,
-  XAxis, YAxis, CartesianGrid, Tooltip, Legend
+  ResponsiveContainer,
+  ComposedChart,
+  BarChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
 } from "recharts";
 import {
-  Zap, IndianRupee, Gauge, TrendingDown, CalendarDays
+  Zap,
+  IndianRupee,
+  Gauge,
+  TrendingDown,
+  CalendarDays,
+  RefreshCw,
+  AlertCircle,
 } from "lucide-react";
 import "./EnergyPerformance.css";
 
-const periods = {
-  Daily: [
-    { label: "Mon", two: 420, three: 650, cars: 820, vans: 570, buses: 900, cost: 28 },
-    { label: "Tue", two: 460, three: 690, cars: 860, vans: 600, buses: 940, cost: 31 },
-    { label: "Wed", two: 440, three: 670, cars: 840, vans: 590, buses: 920, cost: 29 },
-    { label: "Thu", two: 490, three: 720, cars: 900, vans: 630, buses: 980, cost: 33 },
-    { label: "Fri", two: 510, three: 740, cars: 930, vans: 650, buses: 1020, cost: 35 },
-    { label: "Sat", two: 390, three: 590, cars: 760, vans: 520, buses: 850, cost: 26 },
-    { label: "Sun", two: 350, three: 540, cars: 700, vans: 480, buses: 790, cost: 23 }
-  ],
-  Weekly: [
-    { label: "Week 1", two: 2800, three: 4300, cars: 5500, vans: 3700, buses: 5900, cost: 185 },
-    { label: "Week 2", two: 2950, three: 4450, cars: 5700, vans: 3850, buses: 6100, cost: 192 },
-    { label: "Week 3", two: 2700, three: 4100, cars: 5300, vans: 3600, buses: 5650, cost: 178 },
-    { label: "Week 4", two: 3100, three: 4650, cars: 6000, vans: 4050, buses: 6400, cost: 205 }
-  ],
-  Monthly: [
-    { label: "May", two: 11200, three: 16800, cars: 22000, vans: 14800, buses: 23600, cost: 720 },
-    { label: "Jun", two: 11800, three: 17400, cars: 22800, vans: 15300, buses: 24200, cost: 745 },
-    { label: "Jul", two: 12100, three: 18100, cars: 23500, vans: 15900, buses: 25100, cost: 770 },
-    { label: "Aug", two: 11600, three: 17700, cars: 23100, vans: 15600, buses: 24700, cost: 758 },
-    { label: "Sep", two: 12500, three: 18600, cars: 24200, vans: 16400, buses: 25900, cost: 795 },
-    { label: "Oct", two: 13200, three: 19400, cars: 25100, vans: 17100, buses: 27000, cost: 830 }
-  ]
-};
+const API = "/api";
 
-const efficiency = [
-  { vehicle: "Two-wheelers", value: 42.8 },
-  { vehicle: "Three-wheelers", value: 10.6 },
-  { vehicle: "Cars", value: 6.4 },
-  { vehicle: "Vans", value: 4.2 },
-  { vehicle: "Buses", value: 1.1 }
-];
-
-const categoryColors = {
-  two: "#542333",
-  three: "#66847E",
-  cars: "#AC845E",
-  vans: "#92A3A0",
-  buses: "#B7A18A"
-};
-
-const formatNumber = value => Number(value).toLocaleString("en-IN");
-
-function Metric({ icon: Icon, label, value, unit, note }) {
+function Metric({ icon: Icon, label, value, detail }) {
   return (
-    <article className="ep-metric">
-      <div className="ep-metric-top">
-        <span>{label}</span>
-        <Icon size={18} />
+    <div className="ep-metric">
+      <div className="ep-metric-icon">
+        <Icon size={19} />
       </div>
-      <div className="ep-metric-value">{value}<small>{unit}</small></div>
-      <div className="ep-metric-note">{note}</div>
-    </article>
+      <div className="ep-metric-label">{label}</div>
+      <div className="ep-metric-value">{value}</div>
+      <div className="ep-metric-detail">{detail}</div>
+    </div>
   );
 }
 
+function formatNumber(value, digits = 2) {
+  const number = Number(value);
+  return Number.isFinite(number)
+    ? number.toLocaleString("en-IN", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: digits,
+      })
+    : "—";
+}
+
+function formatCurrency(value) {
+  const number = Number(value);
+  return Number.isFinite(number)
+    ? `₹${number.toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`
+    : "—";
+}
+
+function getSessions(data) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.value)) return data.value;
+  if (Array.isArray(data?.sessions)) return data.sessions;
+  return [];
+}
+
 export default function EnergyPerformance() {
-  const [period, setPeriod] = useState("Daily");
-  const chartData = periods[period];
+  const [analytics, setAnalytics] = useState(null);
+  const [sessions, setSessions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const totalEnergy = useMemo(
-    () => chartData.reduce((sum, item) =>
-      sum + item.two + item.three + item.cars + item.vans + item.buses, 0),
-    [chartData]
+  async function loadEnergyData() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const [energyResponse, sessionsResponse] = await Promise.all([
+        fetch(`${API}/analytics/energy`),
+        fetch(`${API}/charging/sessions?limit=50`),
+      ]);
+
+      if (!energyResponse.ok) {
+        throw new Error("Unable to load energy analytics.");
+      }
+
+      if (!sessionsResponse.ok) {
+        throw new Error("Unable to load charging session records.");
+      }
+
+      const energyData = await energyResponse.json();
+      const sessionData = await sessionsResponse.json();
+
+      setAnalytics(energyData);
+      setSessions(getSessions(sessionData));
+    } catch (err) {
+      setError(err.message || "Unable to connect to the backend.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadEnergyData();
+  }, []);
+
+  const chartData = useMemo(() => {
+    return sessions.map((session, index) => ({
+      name: session.vehicle_number || `Session ${index + 1}`,
+      energy: Number(session.energy_kwh || 0),
+      cost: Number(session.cost || 0),
+      status: session.status || "Unknown",
+      vehicle: session.vehicle_model || "Vehicle",
+      station: session.station_code || "—",
+    }));
+  }, [sessions]);
+
+  const vehicleBreakdown = useMemo(() => {
+    const grouped = {};
+
+    sessions.forEach((session) => {
+      const name = session.vehicle_model || "Other";
+      if (!grouped[name]) {
+        grouped[name] = {
+          vehicle: name,
+          sessions: 0,
+          energy: 0,
+          cost: 0,
+        };
+      }
+
+      grouped[name].sessions += 1;
+      grouped[name].energy += Number(session.energy_kwh || 0);
+      grouped[name].cost += Number(session.cost || 0);
+    });
+
+    return Object.values(grouped);
+  }, [sessions]);
+
+  const totalSessions = Number(analytics?.total_charging_sessions || 0);
+  const totalEnergy = Number(analytics?.total_energy_delivered_kwh || 0);
+  const completedEnergy = Number(
+    analytics?.completed_session_energy_kwh || 0
   );
-
-  const averageCost = Math.round(
-    chartData.reduce((sum, item) => sum + item.cost, 0) / chartData.length
+  const activeEnergy = Number(analytics?.active_session_energy_kwh || 0);
+  const totalCost = Number(analytics?.total_charging_cost || 0);
+  const averageEnergy = Number(
+    analytics?.average_energy_per_session_kwh || 0
   );
 
   return (
-    <section className="ep-page">
+    <div className="ep-page">
       <div className="ep-heading">
-        <div>
-          <div className="ep-eyebrow">05 / OPERATIONAL ANALYTICS</div>
-          <h1>Energy <em>performance</em></h1>
-          <p>Understand fleet energy consumption, charging expenditure and vehicle efficiency.</p>
-        </div>
-        <div className="ep-demo-label">DEMONSTRATION DATA</div>
+        <div className="ep-eyebrow">05 / OPERATIONAL ANALYTICS</div>
+
+        <h1>
+          Energy <em>performance</em>
+        </h1>
+
+        <p>
+          Understand fleet energy consumption, charging expenditure and
+          vehicle efficiency.
+        </p>
       </div>
 
       <div className="ep-period-row">
-        <span><CalendarDays size={16} /> ANALYSIS PERIOD</span>
         <div className="ep-period-tabs">
-          {Object.keys(periods).map(item => (
-            <button
-              key={item}
-              className={period === item ? "active" : ""}
-              onClick={() => setPeriod(item)}
-            >
-              {item}
-            </button>
-          ))}
+          <span className="ep-period-label">
+            <CalendarDays size={15} />
+            CURRENT DATA
+          </span>
         </div>
+
+        <button
+          type="button"
+          className="ep-refresh"
+          onClick={loadEnergyData}
+          disabled={loading}
+        >
+          <RefreshCw size={15} />
+          {loading ? "Refreshing..." : "Refresh data"}
+        </button>
       </div>
+
+      {error && (
+        <div className="ep-note">
+          <AlertCircle size={17} />
+          <span>{error}</span>
+        </div>
+      )}
 
       <div className="ep-metrics">
         <Metric
           icon={Zap}
-          label="Total energy consumed"
-          value={formatNumber(totalEnergy)}
-          unit=" kWh"
-          note={`Across ${chartData.length} ${period.toLowerCase()} periods`}
+          label="TOTAL ENERGY DELIVERED"
+          value={loading ? "..." : `${formatNumber(totalEnergy)} kWh`}
+          detail={`${formatNumber(completedEnergy)} kWh completed`}
         />
+
         <Metric
           icon={IndianRupee}
-          label="Average charging cost"
-          value={`₹${averageCost}`}
-          unit="K"
-          note="Average per selected period"
+          label="TOTAL CHARGING COST"
+          value={loading ? "..." : formatCurrency(totalCost)}
+          detail="Recorded charging expenditure"
         />
+
         <Metric
           icon={Gauge}
-          label="Fleet energy efficiency"
-          value="8.6"
-          unit=" km/kWh"
-          note="Illustrative fleet average"
+          label="AVERAGE ENERGY / SESSION"
+          value={loading ? "..." : `${formatNumber(averageEnergy)} kWh`}
+          detail={`${totalSessions} recorded sessions`}
         />
+
         <Metric
           icon={TrendingDown}
-          label="Energy optimisation"
-          value="7.4"
-          unit="%"
-          note="Illustrative improvement opportunity"
+          label="ACTIVE SESSION ENERGY"
+          value={loading ? "..." : `${formatNumber(activeEnergy)} kWh`}
+          detail="Energy in active charging sessions"
         />
       </div>
 
       <div className="ep-chart-grid">
-        <article className="ep-panel ep-main-chart">
+        <section className="ep-panel">
           <div className="ep-panel-heading">
             <div>
-              <span className="ep-kicker">ENERGY & EXPENDITURE</span>
-              <h2>Energy by vehicle category</h2>
-              <p>Consumption compared with charging cost</p>
-            </div>
-            <span className="ep-unit">kWh / ₹ thousand</span>
-          </div>
-
-          <div className="ep-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={chartData} margin={{ top: 12, right: 8, left: 0, bottom: 4 }}>
-                <CartesianGrid stroke="#E8E0D4" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: "#81776D", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis yAxisId="energy" tick={{ fill: "#81776D", fontSize: 10 }} axisLine={false} tickLine={false} />
-                <YAxis yAxisId="cost" orientation="right" tick={{ fill: "#81776D", fontSize: 10 }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  contentStyle={{ background: "#FBF8F1", border: "1px solid #D8CFC0", borderRadius: 10, color: "#302923" }}
-                  formatter={(value, name) => [
-                    name === "Charging cost" ? `₹${value}K` : `${formatNumber(value)} kWh`,
-                    name
-                  ]}
-                />
-                <Legend wrapperStyle={{ fontSize: 11, paddingTop: 12 }} />
-                <Bar yAxisId="energy" dataKey="two" name="Two-wheelers" stackId="energy" fill={categoryColors.two} />
-                <Bar yAxisId="energy" dataKey="three" name="Three-wheelers" stackId="energy" fill={categoryColors.three} />
-                <Bar yAxisId="energy" dataKey="cars" name="Cars" stackId="energy" fill={categoryColors.cars} />
-                <Bar yAxisId="energy" dataKey="vans" name="Vans" stackId="energy" fill={categoryColors.vans} />
-                <Bar yAxisId="energy" dataKey="buses" name="Buses" stackId="energy" fill={categoryColors.buses} />
-                <Line yAxisId="cost" type="monotone" dataKey="cost" name="Charging cost" stroke="#302923" strokeWidth={2.5} dot={{ r: 3 }} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="ep-chart-foot">Select Daily, Weekly or Monthly to compare the demonstration dataset.</div>
-        </article>
-
-        <article className="ep-panel ep-efficiency-panel">
-          <div className="ep-panel-heading">
-            <div>
-              <span className="ep-kicker">VEHICLE EFFICIENCY</span>
-              <h2>Efficiency by category</h2>
-              <p>Illustrative average distance per unit of energy</p>
+              <h2>Charging energy & cost</h2>
+              <p>Energy delivered and cost for each recorded session</p>
             </div>
           </div>
 
-          <div className="ep-chart ep-efficiency-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={efficiency} layout="vertical" margin={{ top: 5, right: 20, left: 5, bottom: 5 }}>
-                <CartesianGrid stroke="#E8E0D4" strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" tick={{ fill: "#81776D", fontSize: 10 }} axisLine={false} tickLine={false} />
-                <YAxis type="category" dataKey="vehicle" width={100} tick={{ fill: "#81776D", fontSize: 10 }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  contentStyle={{ background: "#FBF8F1", border: "1px solid #D8CFC0", borderRadius: 10 }}
-                  formatter={value => [`${value} km/kWh`, "Efficiency"]}
-                />
-                <Bar dataKey="value" name="Efficiency" fill="#66847E" radius={[0, 5, 5, 0]} barSize={19} />
-              </BarChart>
-            </ResponsiveContainer>
+          {loading ? (
+            <div className="ep-empty">Loading charging records...</div>
+          ) : chartData.length === 0 ? (
+            <div className="ep-empty">
+              No charging sessions are available yet.
+            </div>
+          ) : (
+            <div className="ep-chart">
+              <ResponsiveContainer width="100%" height={300}>
+                <ComposedChart
+                  data={chartData}
+                  margin={{ top: 15, right: 15, left: 0, bottom: 10 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fontSize: 11 }}
+                    interval={0}
+                    angle={-10}
+                    textAnchor="end"
+                    height={55}
+                  />
+                  <YAxis
+                    yAxisId="energy"
+                    tick={{ fontSize: 11 }}
+                    label={{
+                      value: "Energy (kWh)",
+                      angle: -90,
+                      position: "insideLeft",
+                      fontSize: 11,
+                    }}
+                  />
+                  <YAxis
+                    yAxisId="cost"
+                    orientation="right"
+                    tick={{ fontSize: 11 }}
+                    tickFormatter={(value) => `₹${value}`}
+                  />
+                  <Tooltip
+                    formatter={(value, name) => [
+                      name === "Cost"
+                        ? formatCurrency(value)
+                        : `${formatNumber(value)} kWh`,
+                      name,
+                    ]}
+                  />
+                  <Legend />
+                  <Bar
+                    yAxisId="energy"
+                    dataKey="energy"
+                    name="Energy"
+                    fill="#6d8981"
+                    radius={[5, 5, 0, 0]}
+                  />
+                  <Line
+                    yAxisId="cost"
+                    dataKey="cost"
+                    name="Cost"
+                    stroke="#542638"
+                    strokeWidth={2}
+                    dot={{ r: 4 }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+
+        <section className="ep-panel">
+          <div className="ep-panel-heading">
+            <div>
+              <h2>Energy by vehicle</h2>
+              <p>Recorded energy consumption per vehicle model</p>
+            </div>
           </div>
-          <div className="ep-chart-foot">Efficiency values are sample figures, not measured vehicle telemetry.</div>
-        </article>
+
+          {loading ? (
+            <div className="ep-empty">Loading vehicle data...</div>
+          ) : vehicleBreakdown.length === 0 ? (
+            <div className="ep-empty">No vehicle energy records available.</div>
+          ) : (
+            <div className="ep-chart">
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart
+                  data={vehicleBreakdown}
+                  layout="vertical"
+                  margin={{ top: 10, right: 20, left: 10, bottom: 10 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 11 }} />
+                  <YAxis
+                    type="category"
+                    dataKey="vehicle"
+                    width={105}
+                    tick={{ fontSize: 11 }}
+                  />
+                  <Tooltip
+                    formatter={(value) => [
+                      `${formatNumber(value)} kWh`,
+                      "Energy",
+                    ]}
+                  />
+                  <Bar
+                    dataKey="energy"
+                    name="Energy"
+                    fill="#b18b64"
+                    radius={[0, 5, 5, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
       </div>
 
-      <article className="ep-panel ep-table-panel">
+      <section className="ep-panel ep-table">
         <div className="ep-panel-heading">
           <div>
-            <span className="ep-kicker">CATEGORY BREAKDOWN</span>
-            <h2>Energy consumption summary</h2>
-            <p>Selected period: {period}</p>
+            <h2>Vehicle energy breakdown</h2>
+            <p>Charging records retrieved from the FastFleet backend</p>
           </div>
         </div>
+
         <div className="ep-table-wrap">
-          <table className="ep-table">
+          <table>
             <thead>
               <tr>
-                <th>Vehicle category</th>
-                <th>Energy consumed</th>
-                <th>Share of total</th>
-                <th>Efficiency</th>
+                <th>Vehicle model</th>
+                <th>Sessions</th>
+                <th>Energy delivered</th>
+                <th>Charging cost</th>
               </tr>
             </thead>
+
             <tbody>
-              {[
-                ["Two-wheelers", "two", "42.8"],
-                ["Three-wheelers", "three", "10.6"],
-                ["Cars", "cars", "6.4"],
-                ["Vans", "vans", "4.2"],
-                ["Buses", "buses", "1.1"]
-              ].map(([name, key, rate]) => {
-                const amount = chartData.reduce((sum, item) => sum + item[key], 0);
-                return (
-                  <tr key={key}>
-                    <td><span className="ep-dot" style={{ background: categoryColors[key] }} />{name}</td>
-                    <td>{formatNumber(amount)} kWh</td>
-                    <td>{(amount / totalEnergy * 100).toFixed(1)}%</td>
-                    <td>{rate} km/kWh</td>
-                  </tr>
-                );
-              })}
+              {vehicleBreakdown.map((item) => (
+                <tr key={item.vehicle}>
+                  <td>{item.vehicle}</td>
+                  <td>{item.sessions}</td>
+                  <td>{formatNumber(item.energy)} kWh</td>
+                  <td>{formatCurrency(item.cost)}</td>
+                </tr>
+              ))}
+
+              {!loading && vehicleBreakdown.length === 0 && (
+                <tr>
+                  <td colSpan="4">No charging records available.</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
-      </article>
+      </section>
+
+      <section className="ep-panel ep-table">
+        <div className="ep-panel-heading">
+          <div>
+            <h2>Charging session records</h2>
+            <p>Individual sessions and their charging stations</p>
+          </div>
+        </div>
+
+        <div className="ep-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Vehicle</th>
+                <th>Station</th>
+                <th>Energy</th>
+                <th>Cost</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {sessions.map((session) => (
+                <tr key={session.id}>
+                  <td>
+                    {session.vehicle_number || session.vehicle_model || "—"}
+                  </td>
+                  <td>{session.station_code || "—"}</td>
+                  <td>{formatNumber(session.energy_kwh)} kWh</td>
+                  <td>{formatCurrency(session.cost)}</td>
+                  <td>{session.status || "—"}</td>
+                </tr>
+              ))}
+
+              {!loading && sessions.length === 0 && (
+                <tr>
+                  <td colSpan="5">No charging sessions available.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <div className="ep-note">
-        <Zap size={16} />
-        <span><strong>Data note:</strong> This screen currently uses illustrative sample data for frontend demonstration. Actual energy, cost and efficiency figures will be connected to available backend records in the integration phase.</span>
+        <Zap size={17} />
+        <span>
+          Energy and charging costs are based on simulated demonstration
+          records from the FastFleet backend, not live EV measurements.
+          Vehicle efficiency and energy optimisation metrics are not yet
+          available.
+        </span>
       </div>
-    </section>
+    </div>
   );
 }

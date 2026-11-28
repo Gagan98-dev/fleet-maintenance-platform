@@ -2056,3 +2056,127 @@ button {
     font-size: 14px !important;
   }
 }
+
+/* =========================================
+   FASTFLEET - COLLAPSIBLE HOVER SIDEBAR
+========================================= */
+
+@media (min-width: 761px) {
+
+  /* Compact sidebar by default */
+  .ff-sidebar {
+    width: 66px !important;
+    overflow-x: hidden;
+    overflow-y: auto;
+    transition: width 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  /* Expand over the dashboard on hover */
+  .ff-sidebar:hover {
+    width: 245px !important;
+    box-shadow: 8px 0 25px rgba(48, 41, 35, 0.13);
+  }
+
+  /* Brand */
+  .ff-brand {
+    justify-content: center !important;
+    padding: 0 12px !important;
+    gap: 12px;
+  }
+
+  .ff-brand > div:nth-child(2) {
+    display: none !important;
+  }
+
+  .ff-sidebar:hover .ff-brand {
+    justify-content: flex-start !important;
+    padding: 0 15px !important;
+  }
+
+  .ff-sidebar:hover .ff-brand > div:nth-child(2) {
+    display: flex !important;
+    flex-direction: column;
+  }
+
+  /* Workspace label */
+  .ff-nav-label {
+    display: none !important;
+  }
+
+  .ff-sidebar:hover .ff-nav-label {
+    display: block !important;
+  }
+
+  /* Navigation icons */
+  .ff-nav-item,
+  .ff-nav-item:not(.active),
+  .ff-nav-item.active {
+    width: 46px;
+    height: 43px;
+    margin: 6px auto !important;
+    padding: 10px !important;
+    justify-content: center;
+    gap: 12px;
+    font-size: 0 !important;
+    overflow: hidden;
+    flex-shrink: 0;
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+
+  .ff-nav-item svg {
+    flex: none;
+    width: 17px;
+    height: 17px;
+  }
+
+  /* Full navigation labels on hover */
+  .ff-sidebar:hover .ff-nav-item,
+  .ff-sidebar:hover .ff-nav-item:not(.active),
+  .ff-sidebar:hover .ff-nav-item.active {
+    width: calc(100% - 20px);
+    margin: 6px 10px !important;
+    padding: 12px 10px !important;
+    justify-content: flex-start;
+    font-size: 14px !important;
+  }
+
+  /* Map tag */
+  .ff-map-tag {
+    display: none !important;
+  }
+
+  .ff-sidebar:hover .ff-map-tag {
+    display: inline-block !important;
+  }
+
+  /* Bottom help and user section */
+  .ff-sidebar-bottom {
+    display: none !important;
+  }
+
+  .ff-sidebar:hover .ff-sidebar-bottom {
+    display: block !important;
+    margin-top: auto;
+    padding: 12px 11px;
+  }
+
+  .ff-sidebar:hover .ff-help,
+  .ff-sidebar:hover .ff-user {
+    display: flex;
+  }
+
+  .ff-sidebar:hover .ff-workspace-foot {
+    display: block;
+  }
+
+  /* Dashboard remains stationary */
+  .ff-main {
+    margin-left: 66px !important;
+    transition: none !important;
+  }
+
+  /* Keep mobile menu behaviour unchanged */
+  .ff-menu-button {
+    display: none;
+  }
+}

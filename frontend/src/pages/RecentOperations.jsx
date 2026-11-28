@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Truck,
   BatteryCharging,
   Wrench,
-  RotateCcw,
   CheckCircle2,
   Clock3,
   AlertTriangle,
@@ -12,144 +12,187 @@ import {
   Search,
   CalendarDays,
   ArrowUpRight,
+  RefreshCw,
 } from 'lucide-react';
 
 import './RecentOperations.css';
 
-const operations = [
-  {
-    id: 1,
-    type: 'Dispatch',
-    vehicle: 'EV-204',
-    name: 'Electric Delivery Van',
-    description: 'Vehicle dispatched for scheduled delivery route.',
-    location: 'Indiranagar, Bengaluru',
-    time: '09:15 AM',
-    date: 'Today',
-    status: 'Completed',
-  },
-  {
-    id: 2,
-    type: 'Charging',
-    vehicle: 'EV-118',
-    name: 'Electric Sedan',
-    description: 'Battery charging session started successfully.',
-    location: 'Central Charging Hub',
-    time: '09:42 AM',
-    date: 'Today',
-    status: 'In Progress',
-  },
-  {
-    id: 3,
-    type: 'Maintenance',
-    vehicle: 'EV-092',
-    name: 'Electric Three Wheeler',
-    description: 'Brake inspection flagged for technician review.',
-    location: 'Service Centre - Whitefield',
-    time: '10:05 AM',
-    date: 'Today',
-    status: 'Attention Required',
-  },
-  {
-    id: 4,
-    type: 'Return',
-    vehicle: 'EV-156',
-    name: 'Electric Delivery Bike',
-    description: 'Vehicle returned after completing assigned route.',
-    location: 'Fleet Depot - Hebbal',
-    time: '10:30 AM',
-    date: 'Today',
-    status: 'Completed',
-  },
-  {
-    id: 5,
-    type: 'Charging',
-    vehicle: 'EV-221',
-    name: 'Electric Cargo Van',
-    description: 'Battery reached 85% charge level.',
-    location: 'North Charging Station',
-    time: '11:10 AM',
-    date: 'Today',
-    status: 'Completed',
-  },
-  {
-    id: 6,
-    type: 'Dispatch',
-    vehicle: 'EV-173',
-    name: 'Electric Passenger Vehicle',
-    description: 'Driver assignment confirmed and route initiated.',
-    location: 'Electronic City, Bengaluru',
-    time: '11:35 AM',
-    date: 'Today',
-    status: 'In Progress',
-  },
-  {
-    id: 7,
-    type: 'Maintenance',
-    vehicle: 'EV-087',
-    name: 'Electric Delivery Van',
-    description: 'Routine battery health inspection completed.',
-    location: 'Service Centre - Yelahanka',
-    time: 'Yesterday, 04:20 PM',
-    date: 'Yesterday',
-    status: 'Completed',
-  },
-  {
-    id: 8,
-    type: 'Return',
-    vehicle: 'EV-142',
-    name: 'Electric Sedan',
-    description: 'Vehicle returned with low remaining battery level.',
-    location: 'Fleet Depot - Koramangala',
-    time: 'Yesterday, 05:15 PM',
-    date: 'Yesterday',
-    status: 'Attention Required',
-  },
-];
+const API = '/api';
+
+const getRecords = (data) => {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.value)) return data.value;
+  if (Array.isArray(data?.items)) return data.items;
+  if (Array.isArray(data?.readings)) return data.readings;
+  return [];
+};
+
+const formatDate = (value) => {
+  if (!value) return 'Date not recorded';
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return 'Date not recorded';
+
+  return date.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const formatTime = (value) => {
+  if (!value) return 'Time not recorded';
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return 'Time not recorded';
+
+  return date.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
 
 const getOperationIcon = (type) => {
   switch (type) {
-    case 'Dispatch':
-      return Truck;
     case 'Charging':
       return BatteryCharging;
     case 'Maintenance':
       return Wrench;
-    case 'Return':
-      return RotateCcw;
     default:
       return Activity;
   }
 };
 
+const getStatus = (status, type) => {
+  const normalized = String(status || '').toLowerCase();
+
+  if (normalized === 'completed') return 'Completed';
+
+  if (type === 'Charging' && normalized === 'charging') {
+    return 'In Progress';
+  }
+
+  if (
+    normalized === 'pending' ||
+    normalized === 'scheduled' ||
+    normalized === 'overdue'
+  ) {
+    return 'Attention Required';
+  }
+
+  if (normalized === 'in_progress' || normalized === 'in progress') {
+    return 'In Progress';
+  }
+
+  return status || 'Not Specified';
+};
+
 function RecentOperations() {
+  const [sessions, setSessions] = useState([]);
+  const [maintenance, setMaintenance] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
   const [activeFilter, setActiveFilter] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const filters = [
-    'All',
-    'Dispatch',
-    'Charging',
-    'Maintenance',
-    'Return',
-  ];
+  const loadOperations = async () => {
+    setLoading(true);
+    setError('');
 
-  const filteredOperations = useMemo(() => {
-    return operations.filter((operation) => {
-      const matchesFilter =
-        activeFilter === 'All' || operation.type === activeFilter;
+    try {
+      const [sessionsResponse, maintenanceResponse, vehiclesResponse] =
+        await Promise.all([
+          fetch(`${API}/charging/sessions?limit=50`),
+          fetch(`${API}/maintenance`),
+          fetch(`${API}/vehicles`),
+        ]);
 
-      const searchText = searchTerm.toLowerCase();
+      if (
+        !sessionsResponse.ok ||
+        !maintenanceResponse.ok ||
+        !vehiclesResponse.ok
+      ) {
+        throw new Error('Unable to retrieve all operational records.');
+      }
 
-      const matchesSearch =
-        operation.vehicle.toLowerCase().includes(searchText) ||
-        operation.name.toLowerCase().includes(searchText) ||
-        operation.description.toLowerCase().includes(searchText) ||
-        operation.location.toLowerCase().includes(searchText);
+      const [sessionsData, maintenanceData, vehiclesData] =
+        await Promise.all([
+          sessionsResponse.json(),
+          maintenanceResponse.json(),
+          vehiclesResponse.json(),
+        ]);
 
-      return matchesFilter && matchesSearch;
-    });
-  }, [activeFilter, searchTerm]);
+      setSessions(getRecords(sessionsData));
+      setMaintenance(getRecords(maintenanceData));
+      setVehicles(getRecords(vehiclesData));
+    } catch (err) {
+      setError(err.message || 'Could not connect to the FastFleet backend.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadOperations();
+  }, []);
+
+  const operations = useMemo(() => {
+    const vehicleMap = new Map(
+      vehicles.map((vehicle) => [
+        vehicle.id,
+        vehicle.vehicle_number || `Vehicle ${vehicle.id}`,
+      ])
+    );
+
+    const chargingOperations = sessions.map((session) => ({
+      id: `charging-${session.id}`,
+      type: 'Charging',
+      vehicle:
+        session.vehicle_number ||
+        vehicleMap.get(session.vehicle_id) ||
+        'Vehicle not identified',
+      name: session.vehicle_model || 'Electric Vehicle',
+      description:
+        `${Number(session.energy_kwh || 0).toFixed(2)} kWh recorded at ` +
+        `${session.charging_rate || 0} kW charging rate.`,
+      location: session.station_location || 'Location not recorded',
+      timestamp: session.started_at || null,
+      time: formatTime(session.started_at),
+      date: formatDate(session.started_at),
+      status: getStatus(session.status, 'Charging'),
+      source: session.source || 'Database record',
+      cost: Number(session.cost || 0),
+    }));
+
+    const maintenanceOperations = maintenance.map((record) => ({
+      id: `maintenance-${record.id}`,
+      type: 'Maintenance',
+      vehicle:
+        vehicleMap.get(record.vehicle_id) ||
+        `Vehicle ID ${record.vehicle_id}`,
+      name: record.maintenance_type || 'Maintenance task',
+      description:
+        record.description || 'Maintenance record retrieved from database.',
+      location: 'Location not recorded',
+      timestamp: null,
+      time: 'Time not recorded',
+      date: 'Date not recorded',
+      status: getStatus(record.status, 'Maintenance'),
+      source: 'Database record',
+      cost: Number(record.cost || 0),
+    }));
+
+    return [...chargingOperations, ...maintenanceOperations].sort(
+      (a, b) => {
+        const dateA = a.timestamp ? new Date(a.timestamp).getTime() : 0;
+        const dateB = b.timestamp ? new Date(b.timestamp).getTime() : 0;
+        return dateB - dateA;
+      }
+    );
+  }, [sessions, maintenance, vehicles]);
 
   const completedCount = operations.filter(
     (item) => item.status === 'Completed'
@@ -163,11 +206,32 @@ function RecentOperations() {
     (item) => item.status === 'Attention Required'
   ).length;
 
+  const filters = ['All', 'Charging', 'Maintenance'];
+
+  const filteredOperations = useMemo(() => {
+    const searchText = searchTerm.toLowerCase().trim();
+
+    return operations.filter((operation) => {
+      const matchesFilter =
+        activeFilter === 'All' || operation.type === activeFilter;
+
+      const matchesSearch = [
+        operation.vehicle,
+        operation.name,
+        operation.description,
+        operation.location,
+        operation.status,
+      ].some((value) => String(value).toLowerCase().includes(searchText));
+
+      return matchesFilter && matchesSearch;
+    });
+  }, [operations, activeFilter, searchTerm]);
+
   const summaryCards = [
     {
       label: 'Total Activities',
       value: operations.length,
-      detail: 'Recorded operations',
+      detail: 'Database records',
       icon: Activity,
       className: 'ro-card-burgundy',
     },
@@ -188,7 +252,7 @@ function RecentOperations() {
     {
       label: 'Attention Required',
       value: attentionCount,
-      detail: 'Needs review',
+      detail: 'Pending or scheduled',
       icon: AlertTriangle,
       className: 'ro-card-red',
     },
@@ -196,44 +260,42 @@ function RecentOperations() {
 
   return (
     <main className="recent-operations-page">
-
-      {/* PAGE HEADER */}
       <header className="ro-heading">
         <div>
-          <div className="ro-eyebrow">
-            08 / FLEET ACTIVITY
-          </div>
+          <div className="ro-eyebrow">08 / FLEET ACTIVITY</div>
 
           <h1>
             Recent <em>Operations</em>
           </h1>
 
           <p>
-            Monitor fleet dispatches, charging sessions, maintenance
-            activities and vehicle returns from one place.
+            Monitor charging sessions and maintenance activities
+            using records retrieved from the FastFleet backend.
           </p>
         </div>
 
         <div className="ro-demo-label">
           <span className="ro-live-dot"></span>
-          DEMONSTRATION DATA
+          DATABASE RECORDS
         </div>
       </header>
 
-      {/* SUMMARY CARDS */}
       <section className="ro-summary-grid">
         {summaryCards.map((card) => {
           const Icon = card.icon;
 
           return (
-            <article className={`ro-summary-card ${card.className}`} key={card.label}>
+            <article
+              className={`ro-summary-card ${card.className}`}
+              key={card.label}
+            >
               <div className="ro-summary-top">
                 <span>{card.label}</span>
                 <Icon size={19} strokeWidth={1.8} />
               </div>
 
               <div className="ro-summary-value">
-                {card.value.toString().padStart(2, '0')}
+                {String(card.value).padStart(2, '0')}
               </div>
 
               <div className="ro-summary-detail">
@@ -244,29 +306,30 @@ function RecentOperations() {
         })}
       </section>
 
-      {/* MAIN CONTENT */}
       <section className="ro-content-grid">
-
         <div className="ro-activity-panel">
-
           <div className="ro-panel-heading">
             <div>
-              <div className="ro-section-label">
-                OPERATIONAL LOG
-              </div>
+              <div className="ro-section-label">OPERATIONAL LOG</div>
 
-              <h2>Activity <em>Timeline</em></h2>
+              <h2>
+                Activity <em>Timeline</em>
+              </h2>
 
-              <p>Latest recorded fleet activities</p>
+              <p>Activities available in the database</p>
             </div>
 
-            <div className="ro-date-label">
-              <CalendarDays size={15} />
-              Recent activity
-            </div>
+            <button
+              className="ro-date-label"
+              onClick={loadOperations}
+              disabled={loading}
+              type="button"
+            >
+              <RefreshCw size={15} />
+              {loading ? 'Refreshing...' : 'Refresh records'}
+            </button>
           </div>
 
-          {/* FILTERS */}
           <div className="ro-toolbar">
             <div className="ro-filter-list">
               {filters.map((filter) => (
@@ -276,6 +339,7 @@ function RecentOperations() {
                     activeFilter === filter ? 'active' : ''
                   }`}
                   onClick={() => setActiveFilter(filter)}
+                  type="button"
                 >
                   {filter}
                 </button>
@@ -289,27 +353,40 @@ function RecentOperations() {
                 type="text"
                 placeholder="Search activity..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(event) => setSearchTerm(event.target.value)}
               />
             </div>
           </div>
 
-          {/* ACTIVITY LIST */}
           <div className="ro-activity-list">
-
-            {filteredOperations.length > 0 ? (
+            {loading ? (
+              <div className="ro-empty-state">
+                <RefreshCw size={25} />
+                <h3>Loading activities</h3>
+                <p>Retrieving records from the FastFleet backend.</p>
+              </div>
+            ) : error ? (
+              <div className="ro-empty-state">
+                <AlertTriangle size={25} />
+                <h3>Unable to load activities</h3>
+                <p>{error}</p>
+                <button type="button" onClick={loadOperations}>
+                  Try again
+                </button>
+              </div>
+            ) : filteredOperations.length > 0 ? (
               filteredOperations.map((operation) => {
                 const Icon = getOperationIcon(operation.type);
 
                 return (
                   <article className="ro-activity-item" key={operation.id}>
-
-                    <div className={`ro-activity-icon ro-icon-${operation.type.toLowerCase()}`}>
+                    <div
+                      className={`ro-activity-icon ro-icon-${operation.type.toLowerCase()}`}
+                    >
                       <Icon size={19} strokeWidth={1.8} />
                     </div>
 
                     <div className="ro-activity-main">
-
                       <div className="ro-activity-top">
                         <div>
                           <span className="ro-activity-type">
@@ -319,9 +396,11 @@ function RecentOperations() {
                           <h3>{operation.vehicle}</h3>
                         </div>
 
-                        <span className={`ro-status ro-status-${operation.status
-                          .toLowerCase()
-                          .replaceAll(' ', '-')}`}>
+                        <span
+                          className={`ro-status ro-status-${operation.status
+                            .toLowerCase()
+                            .replaceAll(' ', '-')}`}
+                        >
                           {operation.status}
                         </span>
                       </div>
@@ -347,13 +426,22 @@ function RecentOperations() {
                         </span>
                       </div>
 
+                      <div className="ro-activity-meta">
+                        <span>
+                          <CalendarDays size={13} />
+                          {operation.date}
+                        </span>
+
+                        <span>
+                          {operation.source}
+                        </span>
+                      </div>
                     </div>
 
                     <ArrowUpRight
                       className="ro-activity-arrow"
                       size={17}
                     />
-
                   </article>
                 );
               })
@@ -364,27 +452,25 @@ function RecentOperations() {
                 <p>Try another search term or activity filter.</p>
               </div>
             )}
-
           </div>
 
           <div className="ro-list-footer">
-            Showing {filteredOperations.length} of {operations.length} recorded activities
+            Showing {filteredOperations.length} of {operations.length}{' '}
+            recorded activities
           </div>
-
         </div>
 
-        {/* RIGHT PANEL */}
         <aside className="ro-side-panel">
-
           <div className="ro-side-card ro-overview-card">
-            <div className="ro-section-label">
-              FLEET OVERVIEW
-            </div>
+            <div className="ro-section-label">FLEET OVERVIEW</div>
 
-            <h2>Today's <em>Summary</em></h2>
+            <h2>
+              Activity <em>Summary</em>
+            </h2>
 
             <p className="ro-side-description">
-              Overview of the latest recorded operational activity.
+              Summary of charging and maintenance records currently
+              available in the database.
             </p>
 
             <div className="ro-overview-row">
@@ -420,12 +506,11 @@ function RecentOperations() {
 
               <div>
                 <strong>Needs Attention</strong>
-                <span>Requires follow-up</span>
+                <span>Pending or scheduled</span>
               </div>
 
               <b>{attentionCount}</b>
             </div>
-
           </div>
 
           <div className="ro-side-card ro-insight-card">
@@ -440,24 +525,23 @@ function RecentOperations() {
             <h3>Keep operations moving.</h3>
 
             <p>
-              Regularly reviewing dispatch, charging and maintenance
-              activities helps improve fleet availability and operational
-              efficiency.
+              Reviewing charging sessions and maintenance records
+              helps monitor fleet activity and identify tasks
+              requiring attention.
             </p>
           </div>
 
           <div className="ro-side-note">
             <span>DATA SOURCE</span>
             <p>
-              Sample operational records are displayed for frontend
-              demonstration. Live backend integration will be added later.
+              Activities are retrieved from FastFleet database
+              records. Charging telemetry and other demonstration
+              values are simulated. Dispatch and vehicle return
+              events are not currently recorded by the backend.
             </p>
           </div>
-
         </aside>
-
       </section>
-
     </main>
   );
 }
