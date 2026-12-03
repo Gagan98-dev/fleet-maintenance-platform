@@ -1,24 +1,60 @@
-# FastFleet Backend
+# EV FastFleet - Backend
 
-The backend of FastFleet provides APIs for vehicle management, driver management, maintenance management, database operations, and future analytics and machine learning features.
+FastAPI + SQLAlchemy + PostgreSQL API for vehicles, drivers, maintenance,
+battery intelligence, charging operations and fleet analytics.
 
-## Technology Stack
+## Run (Windows PowerShell)
 
-- Python
-- FastAPI
-- SQLAlchemy
-- PostgreSQL
-- Pydantic
-- Uvicorn
+```powershell
+cd backend
+python -m venv venv                 # first time only
+venv\Scripts\activate
+pip install -r requirements.txt     # first time, or after requirements change
+copy .env.example .env              # first time only, then edit the password
+uvicorn main:app --reload --port 8000
+```
 
-## Backend Structure
+| What | URL |
+|---|---|
+| **Swagger UI (use this one)** | http://127.0.0.1:8000/docs |
+| ReDoc | http://127.0.0.1:8000/redoc |
+| Health check | http://127.0.0.1:8000/api/health |
 
-```text
-backend/
-├── main.py
-├── models.py
-├── schemas.py
-├── database.py
-├── requirements.txt
-├── .env
-└── venv/
+All routes live under `/api/...`. If Swagger shows routes such as `/vehicles`
+without `/api`, an **old backend is still running** - stop it with `Ctrl+C`
+(or close the old terminal) and start this one.
+
+## First-time demo data
+
+Vehicles, drivers and maintenance records are seeded automatically on first
+start. In Swagger (or with the buttons in the app) run:
+
+1. `POST /api/battery/simulate` - battery readings (run it several times for history)
+2. `POST /api/charging/simulate` - stations and charging sessions
+3. `POST /api/charging/sessions/{id}/complete` - finish a charging session
+
+## If the database was created by an older version
+
+`create_all` never alters existing tables. If you see errors about missing
+or NOT NULL columns (for example `license_number`), reset the development
+database:
+
+```powershell
+python reset_db.py
+```
+
+This deletes all fleet data.
+
+## Settings (`backend/.env`)
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string (URL-encode special characters) |
+| `CORS_ORIGINS` | Optional extra frontend origins, comma separated |
+
+Local `http://localhost:<any port>` is always allowed for development.
+
+## Planned structure
+
+`routers/`, `schemas/`, `services/` and `simulator/` are empty placeholders
+for splitting `main.py` and adding the ML modules (`services/ml/`).
