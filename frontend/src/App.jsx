@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Activity, BatteryCharging, Bell, BarChart3, ChevronDown, Crosshair,
   MapPin, Menu, Minus, Plus, RefreshCw, Search, Wrench, Zap, X,
-  Settings, LogOut, Building2, ShieldCheck, Users, Lock, User
+  Settings, LogOut, Building2, ShieldCheck, Sparkles
 } from "lucide-react";
 
 import {
@@ -20,19 +20,16 @@ import EnergyPerformance from "./pages/EnergyPerformance";
 import MaintenanceRisk from "./pages/MaintenanceRisk";
 import FleetUtilisation from "./pages/FleetUtilisation";
 import RecentOperations from "./pages/RecentOperations";
+import FleetAlertsPanel from "./components/FleetAlertsPanel";
+import FleetAssistant from "./components/FleetAssistant";
+import FleetPriorityPanel from "./components/FleetPriorityPanel";
+import SimulationControls from "./components/SimulationControls";
+import AdminPanel from "./pages/AdminPanel";
+import { LoginScreen, PasswordChangeScreen } from "./components/AccountAccess";
+import { clearAccessToken, setAccessToken } from "./apiClient";
+import { useFleetRefresh, useSimulationMonitor } from "./components/useFleetRefresh";
 
 const API = "/api";
-
-const demoVehicles = [
-  { position: [12.9716, 77.5946], soc: 78, soh: 91, temperature: 34, speed: 42, odometer: "42,180", route: "R-13", depot: "Whitefield" },
-  { position: [13.1007, 77.5963], soc: 65, soh: 86, temperature: 32, speed: 0, odometer: "26,596", route: "R-08", depot: "Yelahanka" },
-  { position: [13.0285, 77.5197], soc: 47, soh: 88, temperature: 36, speed: 31, odometer: "31,204", route: "R-21", depot: "Peenya" },
-  { position: [12.9698, 77.7500], soc: 83, soh: 94, temperature: 31, speed: 0, odometer: "18,420", route: "R-02", depot: "Whitefield" },
-  { position: [12.9250, 77.5830], soc: 72, soh: 96, temperature: 34, speed: 38, odometer: "18,420", route: "R-05", depot: "Jayanagar" },
-  { position: [13.0358, 77.5970], soc: 64, soh: 94, temperature: 31, speed: 0, odometer: "12,110", route: "R-05", depot: "Hebbal" },
-  { position: [12.9352, 77.6245], soc: 71, soh: 92, temperature: 32, speed: 0, odometer: "9,802", route: "R-17", depot: "Koramangala" },
-  { position: [13.0100, 77.5400], soc: 54, soh: 90, temperature: 35, speed: 0, odometer: "51,003", route: "R-11", depot: "Peenya" },
-];
 
 function MapRecenter({ center }) {
   const map = useMap();
@@ -76,6 +73,7 @@ function App() {
   const [vehicles, setVehicles] = useState([]);
   const [, setDrivers] = useState([]);
   const [maintenance, setMaintenance] = useState([]);
+  const [batteryOverview, setBatteryOverview] = useState(null);
   const [apiStatus, setApiStatus] = useState("loading");
   const [lastUpdated, setLastUpdated] = useState(new Date());
 
@@ -83,24 +81,20 @@ function App() {
   const [mapSearch, setMapSearch] = useState("");
   const [filter, setFilter] = useState("ALL");
   const [selected, setSelected] = useState(null);
-  const [range, setRange] = useState("30D");
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
-  // Administrator and workspace controls.
-  // This is a frontend demonstration login, not secure authentication.
-  const [loggedIn, setLoggedIn] = useState(true);
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [loginError, setLoginError] = useState("");
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [authUser, setAuthUser] = useState(null);
 
   const [company, setCompany] = useState("Metro Logistics Pvt. Ltd.");
   const [companyOpen, setCompanyOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
 
   async function loadData() {
+    if (!loggedIn || authUser?.must_change_password) return;
     try {
-      const [v, d, m] = await Promise.all([
+      const [v, d, m, batteryResponse] = await Promise.all([
         fetch(`${API}/vehicles`).then(r => {
           if (!r.ok) throw new Error("Vehicles API");
           return r.json();
@@ -113,11 +107,13 @@ function App() {
           if (!r.ok) throw new Error("Maintenance API");
           return r.json();
         }),
+        fetch(`${API}/battery/overview`).catch(() => null),
       ]);
 
       setVehicles(Array.isArray(v) ? v : Array.isArray(v.value) ? v.value : []);
       setDrivers(Array.isArray(d) ? d : Array.isArray(d.value) ? d.value : []);
       setMaintenance(Array.isArray(m) ? m : Array.isArray(m.value) ? m.value : []);
+      if (batteryResponse?.ok) setBatteryOverview(await batteryResponse.json());
 
       setApiStatus("connected");
       setLastUpdated(new Date());
@@ -127,13 +123,35 @@ function App() {
     }
   }
 
+  useFleetRefresh(loadData);
+  useSimulationMonitor(loggedIn && !authUser?.must_change_password);
+
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Backend data loads asynchronously.
-    loadData();
+    if (loggedIn) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Backend data loads asynchronously.
+      loadData();
+    }
+  }, [loggedIn, authUser?.must_change_password]);
+
+  useEffect(() => {
+    const expireSession = () => {
+      clearAccessToken();
+      setLoggedIn(false);
+      setAuthUser(null);
+      setPage("dashboard");
+    };
+    window.addEventListener("fastfleet:session-expired", expireSession);
+    return () => window.removeEventListener("fastfleet:session-expired", expireSession);
   }, []);
 
   const activeCount = vehicles.filter(
     v => (v.status || "").toLowerCase() === "active"
+  ).length;
+  const chargingCount = vehicles.filter(
+    v => (v.status || "").toLowerCase() === "charging"
+  ).length;
+  const idleCount = vehicles.filter(
+    v => (v.status || "").toLowerCase() === "idle"
   ).length;
 
   const pendingCount = maintenance.filter(
@@ -145,23 +163,30 @@ function App() {
   );
 
   const mapVehicles = useMemo(() => {
-    return vehicles.map((v, i) => {
-      const sample = demoVehicles[i % demoVehicles.length];
+    const batteryByVehicle = new Map(
+      (Array.isArray(batteryOverview?.vehicles) ? batteryOverview.vehicles : [])
+        .map((item) => [item.vehicle_id, item])
+    );
+
+    return vehicles.map((vehicle) => {
+      const rawLatitude = vehicle.latitude ?? vehicle.lat;
+      const rawLongitude = vehicle.longitude ?? vehicle.lng;
+      const hasCoordinates = rawLatitude !== null && rawLatitude !== undefined &&
+        rawLongitude !== null && rawLongitude !== undefined;
+      const telemetry = batteryByVehicle.get(vehicle.id);
 
       return {
-        ...sample,
-        id: v.id,
-        vehicle_number: v.vehicle_number || "Unknown vehicle",
-        model: v.model || "Unknown model",
-        vehicle_type: v.vehicle_type || "Vehicle",
-        status: v.status || "Active",
-        driver:
-          typeof v.driver === "object"
-            ? v.driver?.name || "Unassigned"
-            : v.driver || "Unassigned",
+        ...vehicle,
+        position: hasCoordinates && Number.isFinite(Number(rawLatitude)) && Number.isFinite(Number(rawLongitude))
+          ? [Number(rawLatitude), Number(rawLongitude)]
+          : null,
+        latestTelemetry: telemetry?.data_available ? telemetry : null,
+        driver: typeof vehicle.driver === "object"
+          ? vehicle.driver?.name || "Unassigned"
+          : vehicle.driver || "Unassigned",
       };
     });
-  }, [vehicles]);
+  }, [vehicles, batteryOverview]);
 
   const filteredMapVehicles = useMemo(() => {
     return mapVehicles.filter(v => {
@@ -226,148 +251,41 @@ function App() {
     },
   ];
 
-  function handleLogin(e) {
-    e.preventDefault();
+  const pageTitle = {
+    dashboard: "Fleet Command Dashboard",
+    map: "Live Fleet Map",
+    battery: "Battery Intelligence Centre",
+    charging: "Charging Operations",
+    energy: "Energy Performance",
+    maintenance: "Maintenance & Risk Monitoring",
+    utilisation: "Fleet Utilisation",
+    operations: "Recent Operations",
+    admin: "Administrator panel",
+  }[page] || "Fleet Operations";
 
-    if (!loginEmail.trim() || !loginPassword.trim()) {
-      setLoginError("Please enter your email and password.");
-      return;
-    }
-
-    // Demonstration only: no server-side identity verification.
+  function acceptLogin(payload) {
+    setAccessToken(payload.access_token);
+    setAuthUser(payload.user);
     setLoggedIn(true);
-    setLoginError("");
-    setLoginPassword("");
-  }
-
-  function handleLogout() {
-    setLoggedIn(false);
-    setProfileOpen(false);
     setPage("dashboard");
-    setLoginPassword("");
   }
 
-  // Demonstration login screen.
-  if (!loggedIn) {
-    return (
-      <div style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "25px",
-        background: "#f2ebdf",
-        fontFamily: "DM Sans, Arial, sans-serif",
-      }}>
-        <form onSubmit={handleLogin} style={{
-          width: "100%",
-          maxWidth: "420px",
-          padding: "38px",
-          background: "#faf7f0",
-          border: "1px solid #ded4c7",
-          borderRadius: "12px",
-          boxShadow: "0 15px 45px rgba(48,41,35,.10)",
-        }}>
-          <div style={{
-            width: "48px",
-            height: "48px",
-            borderRadius: "10px",
-            display: "grid",
-            placeItems: "center",
-            background: "#542638",
-            color: "#fff",
-            marginBottom: "22px",
-          }}>
-            <Zap size={24} />
-          </div>
+  async function handleLogout() {
+    try {
+      await fetch(API + "/auth/logout", { method: "POST" });
+    } catch {
+      // Clear the local in-memory token even when the server is unreachable.
+    } finally {
+      clearAccessToken();
+      setLoggedIn(false);
+      setAuthUser(null);
+      setPage("dashboard");
+    }
+  }
 
-          <small style={{ color: "#8b7968", letterSpacing: "2px" }}>
-            EV FASTFLEET
-          </small>
-
-          <h1 style={{
-            color: "#542638",
-            fontFamily: "Georgia, serif",
-            fontSize: "30px",
-            margin: "12px 0 8px",
-          }}>
-            Administrator login
-          </h1>
-
-          <p style={{ color: "#75695d", fontSize: "13px", lineHeight: 1.6 }}>
-            Sign in to access your fleet operations workspace.
-          </p>
-
-          <label style={{ display: "block", marginTop: "25px", fontSize: "13px", color: "#51483e" }}>
-            Email address
-          </label>
-
-          <input
-            type="email"
-            value={loginEmail}
-            onChange={e => setLoginEmail(e.target.value)}
-            placeholder="admin@example.com"
-            style={{
-              width: "100%",
-              padding: "13px",
-              marginTop: "8px",
-              border: "1px solid #d8cfc1",
-              borderRadius: "6px",
-              background: "#fff",
-              boxSizing: "border-box",
-            }}
-          />
-
-          <label style={{ display: "block", marginTop: "18px", fontSize: "13px", color: "#51483e" }}>
-            Password
-          </label>
-
-          <input
-            type="password"
-            value={loginPassword}
-            onChange={e => setLoginPassword(e.target.value)}
-            placeholder="Enter password"
-            style={{
-              width: "100%",
-              padding: "13px",
-              marginTop: "8px",
-              border: "1px solid #d8cfc1",
-              borderRadius: "6px",
-              background: "#fff",
-              boxSizing: "border-box",
-            }}
-          />
-
-          {loginError && (
-            <p style={{ color: "#a12d42", fontSize: "13px" }}>{loginError}</p>
-          )}
-
-          <button type="submit" style={{
-            width: "100%",
-            padding: "14px",
-            marginTop: "24px",
-            border: 0,
-            borderRadius: "6px",
-            background: "#542638",
-            color: "#fff",
-            fontWeight: 600,
-            cursor: "pointer",
-          }}>
-            Sign in to FastFleet
-          </button>
-
-          <p style={{
-            fontSize: "11px",
-            lineHeight: 1.6,
-            color: "#8b7968",
-            marginTop: "20px",
-          }}>
-            Demonstration login: enter any non-empty email and password.
-            This screen does not provide secure authentication.
-          </p>
-        </form>
-      </div>
-    );
+  if (!loggedIn) return <LoginScreen onLogin={acceptLogin} />;
+  if (authUser?.must_change_password) {
+    return <PasswordChangeScreen user={authUser} onChanged={setAuthUser} />;
   }
 
   return (
@@ -388,7 +306,7 @@ function App() {
           </button>
         </div>
 
-        <div className="ff-nav-label">WORKSPACE</div>
+        <div className="ff-nav-label">FLEET OPERATIONS</div>
 
         {[
           ["dashboard", Activity, "Dashboard"],
@@ -399,7 +317,6 @@ function App() {
           ["maintenance", Wrench, "Maintenance & Risk"],
           ["utilisation", BarChart3, "Fleet Utilisation"],
           ["operations", Activity, "Recent Operations"],
-          ["admin", ShieldCheck, "Admin Panel"],
         ].map(([id, Icon, label]) => (
           <button
             key={id}
@@ -416,24 +333,13 @@ function App() {
         ))}
 
         <div className="ff-sidebar-bottom">
-          <div className="ff-help">
-            <span className="ff-help-icon">?</span>
-            <div><b>Need a hand?</b><small>Fleet workspace</small></div>
-          </div>
-
-          <button
-            className="ff-user"
-            onClick={() => setProfileOpen(!profileOpen)}
-            style={{ cursor: "pointer", width: "100%", textAlign: "left" }}
-          >
-            <div className="ff-avatar">G</div>
-            <div><b>Fleet Admin</b><small>Administrator</small></div>
-            <ChevronDown size={14} />
-          </button>
-
-          <small className="ff-workspace-foot">
-            EV FASTFLEET · WORKSPACE
-          </small>
+          {authUser?.role === "Admin" && (
+            <button type="button" className="ff-nav-item ff-admin-link" aria-current={page === "admin" ? "page" : undefined} onClick={() => { setPage("admin"); setMobileMenu(false); }}>
+              <ShieldCheck size={17} />
+              Admin panel
+            </button>
+          )}
+          <small className="ff-workspace-foot">DEMONSTRATION WORKSPACE</small>
         </div>
       </aside>
 
@@ -447,11 +353,11 @@ function App() {
             <Menu />
           </button>
 
-          <div className="ff-mobile-title">EV FASTFLEET</div>
+          <div className="ff-mobile-title">{pageTitle}</div>
 
           <div className="ff-top-title">
-            <strong>EV FASTFLEET</strong>
-            <span>Intelligent Operations for Electric Fleets.</span>
+            <strong>{pageTitle}</strong>
+            <span>{page === "admin" ? "Administration" : "Fleet operations"} / {pageTitle}</span>
           </div>
 
           <div className="ff-top-actions">
@@ -463,7 +369,7 @@ function App() {
                 onClick={() => {
                   setCompanyOpen(!companyOpen);
                   setNotificationsOpen(false);
-                  setProfileOpen(false);
+
                 }}
                 style={{ cursor: "pointer" }}
               >
@@ -513,17 +419,28 @@ function App() {
               />
             </label>
 
-            <div className="ff-ranges">
-              {["24H", "7D", "30D", "90D"].map(r => (
-                <button
-                  key={r}
-                  className={range === r ? "selected" : ""}
-                  onClick={() => setRange(r)}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              className="ff-assistant-launch"
+              aria-label={"Sign out " + (authUser?.full_name || "user")}
+              onClick={() => void handleLogout()}
+              style={{ background: "transparent", color: "#542638", border: "1px solid #d8cfc1" }}
+            >
+              <LogOut size={16} />
+              <span>Sign out</span>
+            </button>
+
+            <button
+              type="button"
+              className="ff-assistant-launch"
+              aria-label="Open fleet assistant"
+              aria-expanded={assistantOpen}
+              aria-controls="ff-assistant-drawer"
+              onClick={() => setAssistantOpen(true)}
+            >
+              <Sparkles size={16} />
+              <span>Assistant</span>
+            </button>
 
             {/* Notifications */}
             <div style={{ position: "relative" }}>
@@ -533,7 +450,7 @@ function App() {
                 onClick={() => {
                   setNotificationsOpen(!notificationsOpen);
                   setCompanyOpen(false);
-                  setProfileOpen(false);
+
                 }}
               >
                 <Bell size={18} />
@@ -571,206 +488,22 @@ function App() {
               )}
             </div>
 
-            {/* Administrator profile */}
-            <div style={{ position: "relative" }}>
-              <button
-                className="ff-profile"
-                onClick={() => {
-                  setProfileOpen(!profileOpen);
-                  setCompanyOpen(false);
-                  setNotificationsOpen(false);
-                }}
-                aria-label="Administrator profile"
-                style={{ cursor: "pointer" }}
-              >
-                G
-              </button>
-
-              {profileOpen && (
-                <div style={{ ...dropdownStyle, width: "210px" }}>
-                  <div style={{ padding: "8px", borderBottom: "1px solid #e8dfd3" }}>
-                    <b style={{ color: "#542638" }}>Fleet Admin</b>
-                    <small style={{ display: "block", marginTop: "4px", color: "#83776b" }}>
-                      Administrator
-                    </small>
-                  </div>
-
-                  <button
-                    style={dropdownButtonStyle}
-                    onClick={() => {
-                      setPage("admin");
-                      setProfileOpen(false);
-                    }}
-                  >
-                    <User size={14} style={{ marginRight: "8px", verticalAlign: "middle" }} />
-                    Admin profile
-                  </button>
-
-                  <button
-                    style={dropdownButtonStyle}
-                    onClick={() => {
-                      setPage("admin");
-                      setProfileOpen(false);
-                    }}
-                  >
-                    <Settings size={14} style={{ marginRight: "8px", verticalAlign: "middle" }} />
-                    Account settings
-                  </button>
-
-                  <button
-                    style={{ ...dropdownButtonStyle, color: "#a12d42" }}
-                    onClick={handleLogout}
-                  >
-                    <LogOut size={14} style={{ marginRight: "8px", verticalAlign: "middle" }} />
-                    Sign out
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
         </header>
 
-        {/* ADMIN PANEL */}
+        <FleetAssistant
+          open={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
+          onOpenMaintenance={() => { setPage("maintenance"); setAssistantOpen(false); }}
+        />
+
         {page === "admin" ? (
-          <section className="ff-dashboard" style={{ padding: "30px" }}>
-            <div className="ff-section-heading">
-              <div>
-                <small>09 / ADMINISTRATION</small>
-                <h1>Administrator panel</h1>
-                <p>Manage and monitor your FastFleet workspace.</p>
-              </div>
-              <span className="ff-demo-pill">ADMINISTRATOR</span>
-            </div>
-
-            <div className="ff-dashboard-grid" style={{ marginTop: "25px" }}>
-              <section className="ff-command-card">
-                <div className="ff-command-top">
-                  <span>ADMIN PROFILE</span>
-                  <ShieldCheck size={20} />
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: "15px", margin: "25px 0" }}>
-                  <div className="ff-avatar" style={{ width: "55px", height: "55px", fontSize: "22px" }}>G</div>
-                  <div>
-                    <h2 style={{ margin: 0 }}>Fleet Admin</h2>
-                    <p style={{ margin: "5px 0", color: "#83776b" }}>Administrator</p>
-                  </div>
-                </div>
-
-                <div className="ff-cost-line">
-                  <span>Current workspace</span>
-                  <b>{company}</b>
-                </div>
-
-                <div className="ff-cost-line">
-                  <span>System connection</span>
-                  <b>{apiStatus === "connected" ? "Connected" : apiStatus === "loading" ? "Loading" : "Offline"}</b>
-                </div>
-
-                <button
-                  onClick={handleLogout}
-                  style={{
-                    marginTop: "22px",
-                    padding: "12px 18px",
-                    border: 0,
-                    borderRadius: "5px",
-                    background: "#542638",
-                    color: "#fff",
-                    cursor: "pointer",
-                  }}
-                >
-                  <LogOut size={15} style={{ verticalAlign: "middle", marginRight: "7px" }} />
-                  Sign out
-                </button>
-              </section>
-
-              <section className="ff-command-card">
-                <div className="ff-command-top">
-                  <span>WORKSPACE SUMMARY</span>
-                  <Building2 size={20} />
-                </div>
-
-                <div className="ff-mini-stats" style={{ marginTop: "25px" }}>
-                  <div>
-                    <small>VEHICLES</small>
-                    <strong>{vehicles.length}</strong>
-                    <span>Registered vehicles</span>
-                  </div>
-                  <div>
-                    <small>ACTIVE</small>
-                    <strong>{activeCount}</strong>
-                    <span>Active vehicles</span>
-                  </div>
-                  <div>
-                    <small>MAINTENANCE</small>
-                    <strong>{pendingCount}</strong>
-                    <span>Tasks requiring attention</span>
-                  </div>
-                </div>
-
-                <div className="ff-cost-line">
-                  <span>Recorded maintenance cost</span>
-                  <b>₹{totalCost.toLocaleString("en-IN")}</b>
-                </div>
-
-                <button
-                  onClick={loadData}
-                  style={{
-                    marginTop: "22px",
-                    padding: "12px 18px",
-                    border: "1px solid #542638",
-                    borderRadius: "5px",
-                    background: "transparent",
-                    color: "#542638",
-                    cursor: "pointer",
-                  }}
-                >
-                  <RefreshCw size={14} style={{ verticalAlign: "middle", marginRight: "7px" }} />
-                  Refresh workspace data
-                </button>
-              </section>
-            </div>
-
-            <section className="ff-data-card" style={{ marginTop: "25px", padding: "22px" }}>
-              <div className="ff-card-heading">
-                <div>
-                  <small>ADMINISTRATOR INFORMATION</small>
-                  <h3>Workspace settings</h3>
-                  <p>Current demonstration configuration.</p>
-                </div>
-                <Settings size={20} />
-              </div>
-
-              <div className="ff-cost-line">
-                <span>Workspace</span>
-                <b>{company}</b>
-              </div>
-              <div className="ff-cost-line">
-                <span>Application</span>
-                <b>EV FastFleet</b>
-              </div>
-              <div className="ff-cost-line">
-                <span>Backend</span>
-                <b>{apiStatus === "connected" ? "Connected" : "Check connection"}</b>
-              </div>
-              <div className="ff-cost-line">
-                <span>Authentication</span>
-                <b>Frontend demonstration only</b>
-              </div>
-
-              <p style={{ fontSize: "12px", color: "#83776b", marginTop: "15px" }}>
-                Secure user accounts, role permissions, and persistent multi-company
-                management require backend authentication and database support.
-              </p>
-            </section>
-          </section>
-
+          <AdminPanel authUser={authUser} />
         ) : page === "dashboard" ? (
           <section className="ff-dashboard">
             <div className="ff-section-heading">
               <div>
                 <small>01 / FLEET COMMAND</small>
-                <h1>Fleet command dashboard</h1>
                 <p>Your fleet at a glance, with operational intelligence.</p>
               </div>
               <div className="ff-demo-meta">
@@ -783,7 +516,7 @@ function App() {
               <section className="ff-command-card">
                 <div className="ff-command-top">
                   <span>FLEET OVERVIEW</span>
-                  <span className="ff-demo-pill">ILLUSTRATIVE TELEMETRY</span>
+                  <span className="ff-demo-pill">DATABASE VEHICLE STATUS</span>
                 </div>
 
                 <div className="ff-operational-row">
@@ -819,47 +552,19 @@ function App() {
                 </p>
 
                 <div className="ff-mini-stats">
-                  <div><small>CHARGING</small><strong>—</strong><span>Telemetry not connected</span></div>
-                  <div><small>IDLE</small><strong>—</strong><span>Telemetry not connected</span></div>
+                  <div><small>CHARGING</small><strong>{chargingCount}</strong><span>Vehicle status records</span></div>
+                  <div><small>IDLE</small><strong>{idleCount}</strong><span>Vehicle status records</span></div>
                   <div><small>MAINTENANCE</small><strong>{pendingCount}</strong><span>Pending records</span></div>
                 </div>
               </section>
 
               <div className="ff-right-stack">
-                <section className="ff-alert-card">
-                  <div className="ff-card-eyebrow">
-                    <span>CRITICAL ALERTS</span>
-                    <small>DEMO</small>
-                  </div>
-                  <div className="ff-alert-total">
-                    <strong>—</strong>
-                    <span>Live alert integration not connected</span>
-                  </div>
-                  <div className="ff-alert-list">
-                    <div className="ff-alert-row">
-                      <i />
-                      <div><b>Maintenance attention</b><p>{pendingCount} records are not completed</p></div>
-                      <time>Backend</time>
-                    </div>
-                  </div>
-                </section>
-
-                <section className="ff-insights-card">
-                  <div className="ff-card-eyebrow">
-                    <span>AI FLEET INSIGHTS</span>
-                    <small>PLANNED</small>
-                  </div>
-                  <ul>
-                    <li>Battery health analysis can be expanded with real EV telemetry.</li>
-                    <li>Maintenance history can support future predictive models.</li>
-                    <li>Charging and energy analytics are available in their respective modules.</li>
-                  </ul>
-                  <small className="ff-demo-disclaimer">
-                    These are proposed capabilities, not active AI predictions.
-                  </small>
-                </section>
+                <FleetAlertsPanel />
+                <FleetPriorityPanel onOpenMaintenance={() => setPage("maintenance")} />
               </div>
             </div>
+
+            <SimulationControls />
 
             <div className="ff-lower-grid">
               <section className="ff-data-card">
@@ -942,10 +647,9 @@ function App() {
             <div className="ff-map-heading">
               <div>
                 <small>02</small>
-                <h1>Fleet Map <em>overview</em></h1>
-                <p>Backend vehicle records with illustrative Bengaluru locations. No live GPS is connected.</p>
+                <p>Vehicle records and any stored coordinates. Live GPS is not connected.</p>
               </div>
-              <div className="ff-demo-pill">DEMO LOCATIONS</div>
+              <div className="ff-demo-pill">DATABASE RECORDS</div>
             </div>
 
             <div className="ff-map-toolbar">
@@ -964,7 +668,7 @@ function App() {
                 ))}
               </div>
 
-              <span>{filteredMapVehicles.length} OF {mapVehicles.length} VEHICLES SHOWN</span>
+              <span>{filteredMapVehicles.length} OF {mapVehicles.length} VEHICLES FILTERED</span>
 
               <label className="ff-map-search">
                 <Search size={15} />
@@ -991,7 +695,7 @@ function App() {
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                   />
 
-                  {filteredMapVehicles.map(v => (
+                  {filteredMapVehicles.filter(v => v.position).map(v => (
                     <CircleMarker
                       key={v.id}
                       center={v.position}
@@ -1009,6 +713,12 @@ function App() {
                   ))}
                 </MapContainer>
 
+                {filteredMapVehicles.length > 0 && !filteredMapVehicles.some((vehicle) => vehicle.position) && (
+                  <div className="ff-map-empty-overlay">
+                    No fleet GPS coordinates are stored. Vehicle locations are unavailable.
+                  </div>
+                )}
+
                 <div className="ff-map-controls">
                   <button onClick={() => document.querySelector(".leaflet-control-zoom-in")?.click()}><Plus size={17} /></button>
                   <button onClick={() => document.querySelector(".leaflet-control-zoom-out")?.click()}><Minus size={17} /></button>
@@ -1016,7 +726,7 @@ function App() {
                 </div>
 
                 <div className="ff-map-legend">
-                  {["Vehicles", "Demo locations", "Operational", "Charging", "Idle", "Maintenance"].map(l => (
+                  {["Stored GPS locations", "Operational", "Charging", "Idle", "Maintenance"].map(l => (
                     <span key={l} className="legend-status">{l}</span>
                   ))}
                 </div>
@@ -1031,36 +741,29 @@ function App() {
                     <span className="ff-critical-badge"><i /> {selectedMapVehicle.status}</span>
 
                     <div className="ff-soc-label">
-                      <small>DEMO STATE OF CHARGE</small>
-                      <strong>{selectedMapVehicle.soc}<sup>%</sup></strong>
-                      <span>Illustrative value only</span>
-                    </div>
-
-                    <div className="ff-battery-bars">
-                      {Array.from({ length: 10 }, (_, i) => (
-                        <i key={i} className={i < Math.round(selectedMapVehicle.soc / 10) ? "filled" : ""} />
-                      ))}
+                      <small>LAST STORED STATE OF CHARGE</small>
+                      <strong>{selectedMapVehicle.latestTelemetry ? Number(selectedMapVehicle.latestTelemetry.soc).toFixed(1) : "?"}<sup>{selectedMapVehicle.latestTelemetry ? "%" : ""}</sup></strong>
+                      <span>{selectedMapVehicle.latestTelemetry?.source || "No battery reading stored"}</span>
                     </div>
 
                     <div className="ff-vehicle-details">
                       <div><small>DRIVER</small><b>{selectedMapVehicle.driver}</b></div>
-                      <div><small>ROUTE</small><b>{selectedMapVehicle.route}</b></div>
-                      <div><small>DEMO SOH</small><b>{selectedMapVehicle.soh}%</b></div>
-                      <div><small>DEMO PACK TEMP</small><b>{selectedMapVehicle.temperature}°C</b></div>
-                      <div><small>DEMO SPEED</small><b>{selectedMapVehicle.speed} km/h</b></div>
-                      <div><small>DEMO ODOMETER</small><b>{selectedMapVehicle.odometer}</b></div>
-                      <div><small>DEMO DEPOT</small><b>{selectedMapVehicle.depot}</b></div>
-                      <div><small>UPDATED</small><b>Sample data</b></div>
+                      <div><small>STATUS</small><b>{selectedMapVehicle.status || "Unknown"}</b></div>
+                      <div><small>STATE OF HEALTH</small><b>{selectedMapVehicle.latestTelemetry ? Number(selectedMapVehicle.latestTelemetry.soh).toFixed(1) + "%" : "Unavailable"}</b></div>
+                      <div><small>PACK TEMPERATURE</small><b>{selectedMapVehicle.latestTelemetry ? Number(selectedMapVehicle.latestTelemetry.temperature).toFixed(1) + "\u00b0C" : "Unavailable"}</b></div>
+                      <div><small>VOLTAGE</small><b>{selectedMapVehicle.latestTelemetry ? Number(selectedMapVehicle.latestTelemetry.voltage).toFixed(1) + " V" : "Unavailable"}</b></div>
+                      <div><small>READING RECORDED</small><b>{selectedMapVehicle.latestTelemetry?.recorded_at ? new Date(selectedMapVehicle.latestTelemetry.recorded_at).toLocaleString("en-IN") : "No reading"}</b></div>
+                      <div><small>TELEMETRY FRESHNESS</small><b>{selectedMapVehicle.latestTelemetry?.freshness === "fresh" ? "Fresh" : selectedMapVehicle.latestTelemetry?.freshness === "stale" ? "Stale" : "Unknown"}</b></div>
+                      <div><small>LOCATION</small><b>{selectedMapVehicle.position ? "Coordinates stored" : "Unavailable"}</b></div>
                     </div>
 
                     <div className="ff-panel-buttons">
                       <button onClick={() => setPage("dashboard")}>Dashboard</button>
-                      <button onClick={() => alert("Dispatch actions are not connected yet.")}>Dispatch</button>
+                      <button onClick={() => setPage("maintenance")}>Review maintenance</button>
                     </div>
 
                     <p className="ff-map-note">
-                      Vehicle identity and driver are from your backend.
-                      Coordinates and telemetry are illustrative. Actual GPS/BMS integration is not connected.
+                      Vehicle identity and status come from backend records. Battery values appear only when a reading is stored; simulated readings remain labeled as demonstrations. GPS hardware is not connected.
                     </p>
                   </>
                 ) : (

@@ -12,6 +12,9 @@ import {
   CircleAlert,
   RefreshCw,
   IndianRupee,
+  BrainCircuit,
+  TrendingUp,
+  Gauge,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -23,6 +26,8 @@ import {
   Tooltip,
 } from "recharts";
 import "./MaintenanceRisk.css";
+import { useFleetRefresh } from "../components/useFleetRefresh";
+import OperationalActionDesk from "../components/OperationalActionDesk";
 
 const API = "/api";
 
@@ -54,6 +59,18 @@ function MetricCard({ icon: Icon, label, value, note, tone }) {
   );
 }
 
+function getRiskClass(category) {
+  const value = String(category || "").toLowerCase();
+
+  if (value === "high") return "high";
+  if (value === "medium") return "medium";
+  return "low";
+}
+
+function formatProbability(value) {
+  return String((Number(value || 0) * 100).toFixed(1)) + "%";
+}
+
 function MaintenanceRisk() {
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
@@ -61,6 +78,11 @@ function MaintenanceRisk() {
   const [analytics, setAnalytics] = useState(null);
   const [insights, setInsights] = useState([]);
   const [vehicles, setVehicles] = useState([]);
+
+  const [predictions, setPredictions] = useState([]);
+  const [modelInfo, setModelInfo] = useState(null);
+  const [predictionError, setPredictionError] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -68,17 +90,20 @@ function MaintenanceRisk() {
     try {
       setLoading(true);
       setError("");
+      setPredictionError("");
 
       const [
         maintenanceResponse,
         analyticsResponse,
         insightsResponse,
         vehiclesResponse,
+        predictionResponse,
       ] = await Promise.all([
         fetch(`${API}/maintenance`),
         fetch(`${API}/analytics/maintenance`),
         fetch(`${API}/analytics/insights`),
         fetch(`${API}/vehicles`),
+        fetch(`${API}/maintenance/predictions`).catch(() => null),
       ]);
 
       if (
@@ -104,12 +129,33 @@ function MaintenanceRisk() {
 
       setRecords(getArray(maintenanceData));
       setAnalytics(analyticsData);
+
       setInsights(
         Array.isArray(insightsData.insights)
           ? insightsData.insights
           : []
       );
+
       setVehicles(getArray(vehicleData));
+
+      // Predictive ML API is handled independently.
+      if (predictionResponse?.ok) {
+        const predictionData = await predictionResponse.json();
+
+        setPredictions(
+          Array.isArray(predictionData.predictions)
+            ? predictionData.predictions
+            : []
+        );
+
+        setModelInfo(predictionData.model || null);
+      } else {
+        setPredictions([]);
+        setModelInfo(null);
+        setPredictionError(
+          "Predictive maintenance service is currently unavailable."
+        );
+      }
     } catch (err) {
       setError(
         err.message || "Unable to connect to the FastFleet backend."
@@ -119,7 +165,10 @@ function MaintenanceRisk() {
     }
   }
 
+  useFleetRefresh(loadMaintenanceData);
+
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initial asynchronous API synchronization populates this page.
     loadMaintenanceData();
   }, []);
 
@@ -136,9 +185,13 @@ function MaintenanceRisk() {
   const enrichedRecords = useMemo(() => {
     return records.map((item) => ({
       ...item,
-      vehicle: vehicleMap[item.vehicle_id] || `Vehicle ID ${item.vehicle_id}`,
+      vehicle:
+        vehicleMap[item.vehicle_id] ||
+        `Vehicle ID ${item.vehicle_id}`,
       service:
-        item.maintenance_type || item.description || "Maintenance",
+        item.maintenance_type ||
+        item.description ||
+        "Maintenance",
     }));
   }, [records, vehicleMap]);
 
@@ -194,6 +247,18 @@ function MaintenanceRisk() {
     ? analytics.vehicle_maintenance_costs
     : [];
 
+  const highRiskCount = predictions.filter(
+    (item) => item.risk_category === "High"
+  ).length;
+
+  const mediumRiskCount = predictions.filter(
+    (item) => item.risk_category === "Medium"
+  ).length;
+
+  const lowRiskCount = predictions.filter(
+    (item) => item.risk_category === "Low"
+  ).length;
+
   return (
     <main className="mr-page">
       <header className="mr-header">
@@ -201,10 +266,6 @@ function MaintenanceRisk() {
           <div className="mr-eyebrow">
             06 / FLEET RELIABILITY
           </div>
-
-          <h1>
-            Maintenance <em>&</em> Risk
-          </h1>
 
           <p>
             Monitor maintenance records, service status and fleet
@@ -229,6 +290,8 @@ function MaintenanceRisk() {
           <span>{error}</span>
         </div>
       )}
+
+      {/* EXISTING MAINTENANCE METRICS */}
 
       <section className="mr-metrics">
         <MetricCard
@@ -263,6 +326,350 @@ function MaintenanceRisk() {
           tone="burgundy"
         />
       </section>
+
+      {/* NEW: PREDICTIVE MAINTENANCE INTELLIGENCE */}
+
+      <section className="mr-panel mr-ml-panel">
+        <div className="mr-panel-heading">
+          <div>
+            <div className="mr-section-label">
+              MACHINE LEARNING / RANDOM FOREST
+            </div>
+
+            <h2>Predictive maintenance intelligence</h2>
+
+            <p className="mr-ml-description">
+              Experimental vehicle risk assessments generated using
+              battery and maintenance information.
+            </p>
+          </div>
+
+          <span className="mr-ml-model-tag">
+            <BrainCircuit size={15} />
+            ML MODEL
+          </span>
+        </div>
+
+        <div className="mr-ml-disclaimer">
+          <CircleAlert size={17} />
+          <span>
+            Experimental prototype trained on synthetic demonstration
+            data. These scores are not validated real-world breakdown
+            predictions.
+          </span>
+        </div>
+
+        {predictionError && (
+          <div className="mr-alert-note">
+            <CircleAlert size={17} />
+            <span>{predictionError}</span>
+          </div>
+        )}
+
+        {loading && predictions.length === 0 ? (
+          <div className="mr-empty">
+            Loading predictive maintenance assessments...
+          </div>
+        ) : predictions.length > 0 ? (
+          <>
+            <div className="mr-ml-summary">
+              <div className="mr-ml-summary-item">
+                <span className="mr-ml-summary-label">
+                  HIGH RISK
+                </span>
+                <strong className="mr-ml-high">
+                  {highRiskCount}
+                </strong>
+              </div>
+
+              <div className="mr-ml-summary-item">
+                <span className="mr-ml-summary-label">
+                  MEDIUM RISK
+                </span>
+                <strong className="mr-ml-medium">
+                  {mediumRiskCount}
+                </strong>
+              </div>
+
+              <div className="mr-ml-summary-item">
+                <span className="mr-ml-summary-label">
+                  LOW RISK
+                </span>
+                <strong className="mr-ml-low">
+                  {lowRiskCount}
+                </strong>
+              </div>
+            </div>
+
+            <div className="mr-ml-vehicle-grid">
+              {predictions.map((item) => {
+                const riskClass = getRiskClass(
+                  item.risk_category
+                );
+
+                return (
+                  <article
+                    className="mr-ml-vehicle-card"
+                    key={item.vehicle_id}
+                  >
+                    <div className="mr-ml-card-top">
+                      <div>
+                        <span className="mr-ml-vehicle-number">
+                          {item.vehicle_number}
+                        </span>
+
+                        <h3>{item.vehicle_model}</h3>
+                      </div>
+
+                      <span
+                        className={`mr-ml-risk-badge ${riskClass}`}
+                      >
+                        {item.risk_category} Risk
+                      </span>
+                    </div>
+
+                    <div className="mr-ml-score-row">
+                      <div>
+                        <span className="mr-ml-score-label">
+                          PREDICTED RISK SCORE
+                        </span>
+
+                        <div className="mr-ml-score">
+                          {item.risk_score}
+                          <span>/100</span>
+                        </div>
+                      </div>
+
+                      <div
+                        className={`mr-ml-gauge ${riskClass}`}
+                      >
+                        <Gauge size={25} />
+                      </div>
+                    </div>
+
+                    <div className="mr-ml-progress-track">
+                      <div
+                        className={`mr-ml-progress-fill ${riskClass}`}
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.max(0, Number(item.risk_score) || 0)
+                          )}%`,
+                        }}
+                      />
+                    </div>
+
+                    <section className="mr-xai-section">
+                      <div className="mr-xai-heading">
+                        <strong>Model feature contributions</strong>
+                        <span>
+                          Baseline {formatProbability(item.baseline_probability)}
+                          <span aria-hidden="true"> → </span>
+                          Prediction {formatProbability(item.predicted_probability)}
+                        </span>
+                      </div>
+                      <p className="mr-xai-note">
+                        Exact Shapley contributions use a deterministic sample
+                        of the synthetic training distribution. Signed values
+                        explain how inputs move this model's estimate; they do
+                        not establish causes.
+                      </p>
+                      {!item.telemetry_available && (
+                        <p className="mr-xai-note">
+                          Battery inputs use the backend's demonstration
+                          defaults because telemetry is unavailable.
+                        </p>
+                      )}
+                      <div className="mr-xai-list">
+                        {(item.feature_contributions || []).map((feature) => {
+                          const value = Number(feature.contribution) || 0;
+                          const contributionClass = value > 0
+                            ? "positive"
+                            : value < 0 ? "negative" : "neutral";
+                          return (
+                            <div
+                              className={"mr-xai-row " + contributionClass}
+                              key={feature.feature}
+                            >
+                              <div className="mr-xai-row-top">
+                                <span>{feature.label}</span>
+                                <strong>
+                                  {value > 0 ? "+" : ""}
+                                  {(value * 100).toFixed(2)} pp
+                                </strong>
+                              </div>
+                              <small>
+                                Input: {feature.display_value || feature.value}
+                              </small>
+                              <p>{feature.explanation}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+
+                    <div className="mr-ml-factor-heading">
+                      <AlertTriangle size={15} />
+                      Rule-based input checks
+                    </div>
+
+                    <ul className="mr-ml-list">
+                      {(item.factors || []).map((factor, index) => (
+                        <li key={index}>{factor}</li>
+                      ))}
+                    </ul>
+
+                    <div className="mr-ml-recommendation-heading">
+                      <ShieldCheck size={15} />
+                      Recommended actions
+                    </div>
+
+                    <ul className="mr-ml-list recommendations">
+                      {(item.recommendations || []).map(
+                        (recommendation, index) => (
+                          <li key={index}>{recommendation}</li>
+                        )
+                      )}
+                    </ul>
+                    {(item.model_recommendations || []).length > 0 && (
+                      <>
+                        <div className="mr-xai-followup-label">
+                          Model-informed follow-ups
+                        </div>
+                        <ul className="mr-ml-list recommendations">
+                          {item.model_recommendations.map((recommendation, index) => (
+                            <li key={index}>{recommendation}</li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+
+                    <p className="mr-ml-limitation">
+                      Model contributions describe changes in this model's
+                      estimate relative to its synthetic reference data. They
+                      are explanatory associations, not causal effects or
+                      proof of a mechanical fault.
+                    </p>
+                    <div className="mr-ml-card-footer">
+                      <span>
+                        <Activity size={13} />
+                        {item.telemetry_available
+                          ? "Battery telemetry available"
+                          : "Battery telemetry unavailable"}
+                      </span>
+
+                      <span>{item.vehicle_status}</span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* MODEL PERFORMANCE */}
+
+            {modelInfo && (
+              <div className="mr-ml-model-details">
+                <div className="mr-ml-model-heading">
+                  <div>
+                    <div className="mr-section-label">
+                      MODEL EVALUATION
+                    </div>
+                    <h3>{modelInfo.model_name}</h3>
+                  </div>
+
+                  <span className="mr-ml-model-tag">
+                    <TrendingUp size={14} />
+                    TEST METRICS
+                  </span>
+                </div>
+
+                <div className="mr-ml-metrics-grid">
+                  <div className="mr-ml-metric">
+                    <span>Test accuracy</span>
+                    <strong>
+                      {(
+                        Number(modelInfo.metrics?.accuracy || 0) *
+                        100
+                      ).toFixed(1)}
+                      %
+                    </strong>
+                  </div>
+
+                  <div className="mr-ml-metric">
+                    <span>ROC-AUC</span>
+                    <strong>
+                      {Number(
+                        modelInfo.metrics?.roc_auc || 0
+                      ).toFixed(4)}
+                    </strong>
+                  </div>
+
+                  <div className="mr-ml-metric">
+                    <span>Training samples</span>
+                    <strong>
+                      {modelInfo.metrics?.training_samples ?? "—"}
+                    </strong>
+                  </div>
+
+                  <div className="mr-ml-metric">
+                    <span>Testing samples</span>
+                    <strong>
+                      {modelInfo.metrics?.testing_samples ?? "—"}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="mr-ml-feature-section">
+                  <h4>Important prediction features</h4>
+
+                  {(modelInfo.feature_importance || [])
+                    .slice(0, 5)
+                    .map((feature) => (
+                      <div
+                        className="mr-ml-feature-row"
+                        key={feature.feature}
+                      >
+                        <span>
+                          {feature.feature.replaceAll("_", " ")}
+                        </span>
+
+                        <div className="mr-ml-feature-track">
+                          <div
+                            className="mr-ml-feature-fill"
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                feature.importance * 100
+                              )}%`,
+                            }}
+                          />
+                        </div>
+
+                        <strong>
+                          {(feature.importance * 100).toFixed(1)}%
+                        </strong>
+                      </div>
+                    ))}
+                </div>
+
+                <p className="mr-ml-limitation">
+                  {modelInfo.limitation}
+                </p>
+              </div>
+            )}
+          </>
+        ) : (
+          !predictionError && (
+            <div className="mr-empty">
+              No vehicle predictions are currently available.
+            </div>
+          )
+        )}
+      </section>
+
+      <OperationalActionDesk />
+
+      {/* EXISTING MAINTENANCE OVERVIEW */}
 
       <section className="mr-main-grid">
         <div className="mr-panel mr-chart-panel">
@@ -426,12 +833,14 @@ function MaintenanceRisk() {
           <div className="mr-alert-note">
             <ShieldCheck size={16} />
             <span>
-              Insights are rule-based observations, not predictive
-              maintenance scores.
+              Operational observations are rule-based. ML risk
+              assessments are displayed separately above.
             </span>
           </div>
         </div>
       </section>
+
+      {/* EXISTING MAINTENANCE SCHEDULE */}
 
       <section className="mr-panel mr-schedule-panel">
         <div className="mr-panel-heading mr-schedule-heading">
@@ -530,6 +939,8 @@ function MaintenanceRisk() {
         </div>
       </section>
 
+      {/* EXISTING MAINTENANCE HISTORY */}
+
       <section className="mr-panel mr-history-panel">
         <div className="mr-panel-heading">
           <div>
@@ -579,6 +990,8 @@ function MaintenanceRisk() {
         </div>
       </section>
 
+      {/* EXISTING MAINTENANCE COST ANALYSIS */}
+
       <section className="mr-panel">
         <div className="mr-panel-heading">
           <div>
@@ -615,7 +1028,7 @@ function MaintenanceRisk() {
       <footer className="mr-footer">
         <span>FASTFLEET / MAINTENANCE INTELLIGENCE</span>
         <span>
-          Backend database records · Rule-based insights
+          Database records · Rule-based insights · Experimental ML predictions
         </span>
       </footer>
     </main>

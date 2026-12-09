@@ -22,6 +22,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import "./EnergyPerformance.css";
+import { useFleetRefresh } from "../components/useFleetRefresh";
 
 const API = "/api";
 
@@ -101,7 +102,10 @@ export default function EnergyPerformance() {
     }
   }
 
+  useFleetRefresh(loadEnergyData);
+
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initial asynchronous API synchronization populates this page.
     loadEnergyData();
   }, []);
 
@@ -153,10 +157,6 @@ export default function EnergyPerformance() {
     <div className="ep-page">
       <div className="ep-heading">
         <div className="ep-eyebrow">05 / OPERATIONAL ANALYTICS</div>
-
-        <h1>
-          Energy <em>performance</em>
-        </h1>
 
         <p>
           Understand fleet energy consumption, charging expenditure and

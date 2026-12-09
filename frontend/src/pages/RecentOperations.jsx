@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 
 import './RecentOperations.css';
+import { useFleetRefresh } from "../components/useFleetRefresh";
 
 const API = '/api';
 
@@ -24,6 +25,7 @@ const getRecords = (data) => {
   if (Array.isArray(data?.value)) return data.value;
   if (Array.isArray(data?.items)) return data.items;
   if (Array.isArray(data?.readings)) return data.readings;
+  if (Array.isArray(data?.operations)) return data.operations;
   return [];
 };
 
@@ -60,6 +62,10 @@ const getOperationIcon = (type) => {
       return BatteryCharging;
     case 'Maintenance':
       return Wrench;
+    case 'Vehicle':
+      return Truck;
+    case 'Alert':
+      return AlertTriangle;
     default:
       return Activity;
   }
@@ -93,6 +99,7 @@ function RecentOperations() {
   const [sessions, setSessions] = useState([]);
   const [maintenance, setMaintenance] = useState([]);
   const [vehicles, setVehicles] = useState([]);
+  const [operationHistory, setOperationHistory] = useState([]);
   const [activeFilter, setActiveFilter] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
@@ -103,31 +110,35 @@ function RecentOperations() {
     setError('');
 
     try {
-      const [sessionsResponse, maintenanceResponse, vehiclesResponse] =
+      const [sessionsResponse, maintenanceResponse, vehiclesResponse, operationsResponse] =
         await Promise.all([
           fetch(`${API}/charging/sessions?limit=50`),
           fetch(`${API}/maintenance`),
           fetch(`${API}/vehicles`),
+          fetch(`${API}/operations?limit=100`),
         ]);
 
       if (
         !sessionsResponse.ok ||
         !maintenanceResponse.ok ||
-        !vehiclesResponse.ok
+        !vehiclesResponse.ok ||
+        !operationsResponse.ok
       ) {
         throw new Error('Unable to retrieve all operational records.');
       }
 
-      const [sessionsData, maintenanceData, vehiclesData] =
+      const [sessionsData, maintenanceData, vehiclesData, operationsData] =
         await Promise.all([
           sessionsResponse.json(),
           maintenanceResponse.json(),
           vehiclesResponse.json(),
+          operationsResponse.json(),
         ]);
 
       setSessions(getRecords(sessionsData));
       setMaintenance(getRecords(maintenanceData));
       setVehicles(getRecords(vehiclesData));
+      setOperationHistory(getRecords(operationsData));
     } catch (err) {
       setError(err.message || 'Could not connect to the FastFleet backend.');
     } finally {
@@ -135,7 +146,10 @@ function RecentOperations() {
     }
   };
 
+  useFleetRefresh(loadOperations);
+
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initial asynchronous API synchronization populates this page.
     loadOperations();
   }, []);
 
@@ -185,14 +199,40 @@ function RecentOperations() {
       cost: Number(record.cost || 0),
     }));
 
-    return [...chargingOperations, ...maintenanceOperations].sort(
+    const recordedActions = operationHistory.map((operation) => {
+      const actionType = String(operation.action_type || "fleet.action");
+      const type = actionType.startsWith("maintenance.")
+        ? "Maintenance"
+        : actionType.startsWith("vehicle.")
+          ? "Vehicle"
+          : actionType.startsWith("alert.")
+            ? "Alert"
+            : "Fleet action";
+      const complete = actionType.endsWith(".completed") || actionType.endsWith(".acknowledged");
+      return {
+        id: `action-${operation.id}`,
+        type,
+        vehicle: vehicleMap.get(operation.vehicle_id) || (operation.vehicle_id ? `Vehicle ID ${operation.vehicle_id}` : "Fleet"),
+        name: actionType.replaceAll(".", " "),
+        description: operation.summary || "Action recorded by the FastFleet backend.",
+        location: "Location not recorded",
+        timestamp: operation.created_at || null,
+        time: formatTime(operation.created_at),
+        date: formatDate(operation.created_at),
+        status: complete ? "Completed" : actionType.endsWith(".scheduled") ? "Attention Required" : "Recorded",
+        source: "Backend operation history",
+        cost: 0,
+      };
+    });
+
+    return [...chargingOperations, ...maintenanceOperations, ...recordedActions].sort(
       (a, b) => {
         const dateA = a.timestamp ? new Date(a.timestamp).getTime() : 0;
         const dateB = b.timestamp ? new Date(b.timestamp).getTime() : 0;
         return dateB - dateA;
       }
     );
-  }, [sessions, maintenance, vehicles]);
+  }, [sessions, maintenance, vehicles, operationHistory]);
 
   const completedCount = operations.filter(
     (item) => item.status === 'Completed'
@@ -206,7 +246,7 @@ function RecentOperations() {
     (item) => item.status === 'Attention Required'
   ).length;
 
-  const filters = ['All', 'Charging', 'Maintenance'];
+  const filters = ['All', 'Charging', 'Maintenance', 'Vehicle', 'Alert', 'Fleet action'];
 
   const filteredOperations = useMemo(() => {
     const searchText = searchTerm.toLowerCase().trim();
@@ -263,10 +303,6 @@ function RecentOperations() {
       <header className="ro-heading">
         <div>
           <div className="ro-eyebrow">08 / FLEET ACTIVITY</div>
-
-          <h1>
-            Recent <em>Operations</em>
-          </h1>
 
           <p>
             Monitor charging sessions and maintenance activities

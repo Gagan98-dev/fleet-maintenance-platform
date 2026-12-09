@@ -4,11 +4,11 @@ import {
   RefreshCw,
   Truck,
   Activity,
-  Gauge,
   BatteryCharging,
   AlertCircle,
 } from "lucide-react";
 import "./FleetUtilisation.css";
+import { useFleetRefresh } from "../components/useFleetRefresh";
 
 const API = "/api";
 
@@ -67,7 +67,10 @@ function FleetUtilisation() {
     }
   }
 
+  useFleetRefresh(loadFleetData);
+
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initial asynchronous API synchronization populates this page.
     loadFleetData();
   }, []);
 
@@ -150,8 +153,6 @@ function FleetUtilisation() {
           <span className="fu-eyebrow">
             FLEET ANALYTICS / 07
           </span>
-
-          <h2>Fleet Utilisation</h2>
 
           <p>
             Monitor registered vehicles, operational status and

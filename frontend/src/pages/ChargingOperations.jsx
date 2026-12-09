@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Zap } from "lucide-react";
 import "./ChargingOperations.css";
+import { useFleetRefresh } from "../components/useFleetRefresh";
 
 const API = "/api";
 
@@ -161,7 +162,10 @@ function ChargingOperations() {
     }
   }
 
+  useFleetRefresh(loadChargingData);
+
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initial asynchronous API synchronization populates this page.
     loadChargingData();
   }, []);
 
@@ -356,10 +360,9 @@ function ChargingOperations() {
     <div className="fleet-page charging-page">
       <div className="page-heading">
         <span>04</span>
-        <h1>
-          Charging <i>operations</i>
-        </h1>
-        <p>Charging sessions, station availability and recorded spend.</p>
+        <div className="page-heading-copy">
+          <p>Charging sessions, station availability and recorded spend.</p>
+        </div>
       </div>
 
       <div

@@ -1,0 +1,46 @@
+.ff-admin{padding:24px 30px 42px;min-height:calc(100vh - 90px);background:#f2ebdf;color:#302923}
+.ff-admin-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:18px}
+.ff-admin-heading h1{margin:6px 0;color:#542638;font:600 28px Georgia,serif}
+.ff-admin-heading small{color:#705b4b;font-size:12px;font-weight:700;letter-spacing:.1em}
+.ff-admin p{color:#5e544a;font-size:14px;line-height:1.55}
+.ff-admin-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0;border-bottom:1px solid #d8cfc1}
+.ff-admin-tabs button{padding:11px 13px;border:0;border-bottom:3px solid transparent;background:transparent;color:#594f45;font:600 13px "DM Sans",Arial,sans-serif;cursor:pointer}
+.ff-admin-tabs button.selected{border-bottom-color:#542638;color:#542638}
+.ff-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ff-admin-stack{display:grid;gap:16px}
+.ff-admin-card{min-width:0;padding:19px;border:1px solid #ded4c7;border-radius:9px;background:#faf7f0;box-shadow:0 5px 16px rgba(48,41,35,.05)}
+.ff-admin-card.wide{grid-column:1/-1}
+.ff-admin-card h2{display:flex;align-items:center;gap:9px;margin:0 0 12px;color:#542638;font-size:18px}
+.ff-admin-card h2 svg{width:19px;height:19px}
+.ff-admin-card p{margin:6px 0 12px}
+.ff-admin-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.ff-admin-stats div{padding:12px;border:1px solid #e2d9cd;border-radius:7px;background:#fffdf8}
+.ff-admin-stats small{display:block;color:#62584e;font-size:12px}
+.ff-admin-stats b{display:block;margin-top:5px;color:#542638;font-size:24px}
+.ff-admin-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #e8dfd3}
+.ff-admin-row b{color:#542638}
+.ff-admin-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;margin:12px 0 18px}
+.ff-admin-form.compact{grid-template-columns:minmax(220px,320px) auto;justify-content:start}
+.ff-admin-form label{display:grid;gap:5px;color:#4e453d;font-size:13px;font-weight:600}
+.ff-admin input,.ff-admin select{box-sizing:border-box;width:100%;min-width:95px;min-height:39px;padding:8px 9px;border:1px solid #cbbdae;border-radius:5px;background:#fff;color:#302923;font:14px "DM Sans",Arial,sans-serif}
+.ff-admin-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:37px;margin:3px;padding:8px 11px;border:1px solid #542638;border-radius:5px;background:#542638;color:#fff;font:600 13px "DM Sans",Arial,sans-serif;cursor:pointer}
+.ff-admin-button.secondary{background:#fffdf8;color:#542638}
+.ff-admin-button:disabled{opacity:.55;cursor:not-allowed}
+.ff-admin-scroll{width:100%;overflow-x:auto}
+.ff-admin table{width:100%;border-collapse:collapse;font-size:13px}
+.ff-admin th{padding:10px;background:#eee6da;color:#493f36;text-align:left;white-space:nowrap}
+.ff-admin td{padding:9px;border-bottom:1px solid #e7ded2;color:#403830;vertical-align:top}
+.ff-admin td small{display:block;margin-top:4px;color:#62584e}
+.ff-admin td code{display:block;max-width:300px;white-space:normal;overflow-wrap:anywhere;color:#59443d}
+.ff-admin .actions{min-width:200px}
+.ff-admin .warning{color:#90501e;font-weight:700}
+.ff-admin ul{margin:0;padding-left:20px;line-height:1.7}
+.ff-admin-reset{display:grid;justify-items:start;gap:7px;margin-top:14px;padding:13px;border:1px solid #cab89f;border-radius:7px;background:#f5eee2}
+.ff-admin-reset code{max-width:100%;padding:8px;background:#fff;color:#542638;overflow-wrap:anywhere;user-select:all}
+.ff-admin-reset p{margin:0}
+.ff-admin-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px}
+.ff-admin-message{padding:10px 13px;border-radius:6px}
+.ff-admin-message.error{background:#f8e8e4;color:#7b302c}
+.ff-admin-message.success{background:#eaf0e6;color:#34553a}
+@media(max-width:900px){.ff-admin{padding:20px 16px}.ff-admin-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){.ff-admin-grid{grid-template-columns:1fr}.ff-admin-card.wide{grid-column:auto}.ff-admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ff-admin-form,.ff-admin-form.compact,.ff-admin-settings{grid-template-columns:1fr}.ff-admin-heading h1{font-size:24px}}

@@ -10,3 +10,5 @@ dist/
 /*.code-workspace
 
 fastfleet/
+
+!.env.example

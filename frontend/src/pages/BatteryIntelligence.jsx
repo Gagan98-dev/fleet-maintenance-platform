@@ -1,7 +1,14 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw, BatteryCharging, AlertTriangle } from "lucide-react";
+import {
+  RefreshCw,
+  BatteryCharging,
+  AlertTriangle,
+  ShieldCheck,
+  Activity,
+} from "lucide-react";
 import "./BatteryIntelligence.css";
+import { useFleetRefresh } from "../components/useFleetRefresh";
 
 const API = "/api";
 
@@ -10,6 +17,7 @@ function getArray(data) {
   if (Array.isArray(data?.vehicles)) return data.vehicles;
   if (Array.isArray(data?.readings)) return data.readings;
   if (Array.isArray(data?.items)) return data.items;
+  if (Array.isArray(data?.predictions)) return data.predictions;
   return [];
 }
 
@@ -19,6 +27,11 @@ function BatteryIntelligence() {
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+
+  // Battery ML states
+  const [anomalyData, setAnomalyData] = useState([]);
+  const [anomalyModelInfo, setAnomalyModelInfo] = useState(null);
+  const [anomalyError, setAnomalyError] = useState("");
 
   async function loadBatteryData() {
     setLoading(true);
@@ -48,6 +61,7 @@ function BatteryIntelligence() {
 
       telemetryReadings.forEach((reading) => {
         const id = reading.vehicle_id;
+
         if (id !== undefined && id !== null) {
           const previous = latestReadingByVehicle.get(id);
 
@@ -88,6 +102,27 @@ function BatteryIntelligence() {
       setVehicles(normalizedVehicles);
       setLastUpdated(new Date());
 
+      // Fetch Battery Anomaly ML predictions independently
+      try {
+        const anomalyResponse = await fetch(
+          `${API}/battery/anomaly-detection`
+        );
+
+        if (!anomalyResponse.ok) {
+          throw new Error("Could not load battery anomaly predictions.");
+        }
+
+        const anomalyResult = await anomalyResponse.json();
+
+        setAnomalyData(getArray(anomalyResult?.analyses || anomalyResult?.predictions));
+        setAnomalyModelInfo(anomalyResult.model_info || null);
+        setAnomalyError("");
+      } catch (err) {
+        console.error("Battery ML error:", err);
+        setAnomalyError(err.message);
+        setAnomalyData([]);
+      }
+
       if (
         selectedId &&
         !normalizedVehicles.some((vehicle) => vehicle.id === selectedId)
@@ -102,7 +137,10 @@ function BatteryIntelligence() {
     }
   }
 
+  useFleetRefresh(loadBatteryData);
+
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initial asynchronous API synchronization populates this page.
     loadBatteryData();
   }, []);
 
@@ -151,7 +189,10 @@ function BatteryIntelligence() {
       detail:
         typeof alert === "string"
           ? alert
-          : alert.message || alert.description || alert.alert_type || "Battery alert",
+          : alert.message ||
+            alert.description ||
+            alert.alert_type ||
+            "Battery alert",
     }));
   });
 
@@ -193,22 +234,59 @@ function BatteryIntelligence() {
   );
 
   const formatMetric = (value, suffix = "") =>
-    value === null || value === undefined || !Number.isFinite(Number(value))
+    value === null ||
+    value === undefined ||
+    !Number.isFinite(Number(value))
       ? "—"
       : `${Number(value).toFixed(1)}${suffix}`;
 
   const selectedReading = selectedVehicle?.reading;
 
+  // ML prediction counts
+  const normalCount = anomalyData.filter(
+    (item) => String(item.category || "").toLowerCase() === "normal"
+  ).length;
+
+  const warningCount = anomalyData.filter(
+    (item) => String(item.category || "").toLowerCase() === "warning"
+  ).length;
+
+  const anomalyCount = anomalyData.filter(
+    (item) => String(item.category || "").toLowerCase() === "anomaly"
+  ).length;
+
+  const getAnomalyColor = (category) => {
+    const value = String(category || "").toLowerCase();
+
+    if (value === "anomaly") return "#853b50";
+    if (value === "warning") return "#ac845e";
+    return "#66847e";
+  };
+
+  const getFactors = (item) => {
+    if (Array.isArray(item.factors)) return item.factors;
+    if (Array.isArray(item.contributing_factors)) {
+      return item.contributing_factors;
+    }
+    return [];
+  };
+
+  const getRecommendations = (item) => {
+    if (Array.isArray(item.recommendations)) {
+      return item.recommendations;
+    }
+    return [];
+  };
+
   return (
     <div className="fleet-page">
       <div className="page-heading">
         <span>03</span>
-        <h1>
-          Battery <i>intelligence centre</i>
-        </h1>
-        <p>
-          Battery condition and telemetry from registered backend vehicles.
-        </p>
+        <div className="page-heading-copy">
+          <p>
+            Battery condition and telemetry from registered backend vehicles.
+          </p>
+        </div>
       </div>
 
       <div
@@ -291,6 +369,7 @@ function BatteryIntelligence() {
                 {vehicles.map((vehicle) => (
                   <button
                     key={vehicle.id}
+                    className={selectedVehicle.id === vehicle.id ? "ff-battery-vehicle-selected" : ""}
                     onClick={() => setSelectedId(vehicle.id)}
                     style={{
                       padding: "8px 10px",
@@ -338,7 +417,9 @@ function BatteryIntelligence() {
                     </div>
                     <div>
                       <small>PACK TEMPERATURE</small>
-                      <strong>{formatMetric(selectedReading.temperature, " °C")}</strong>
+                      <strong>
+                        {formatMetric(selectedReading.temperature, " °C")}
+                      </strong>
                     </div>
                     <div>
                       <small>VOLTAGE</small>
@@ -350,7 +431,9 @@ function BatteryIntelligence() {
                     </div>
                     <div>
                       <small>ESTIMATED RANGE</small>
-                      <strong>{formatMetric(selectedReading.range_km, " km")}</strong>
+                      <strong>
+                        {formatMetric(selectedReading.range_km, " km")}
+                      </strong>
                     </div>
                   </div>
 
@@ -367,9 +450,12 @@ function BatteryIntelligence() {
               ) : (
                 <div className="ff-empty" style={{ marginTop: "20px" }}>
                   <BatteryCharging size={22} />
-                  <p>No battery telemetry is available for this vehicle yet.</p>
+                  <p>
+                    No battery telemetry is available for this vehicle yet.
+                  </p>
                   <small>
-                    Use the backend simulation endpoint to generate demonstration readings.
+                    Use the backend simulation endpoint to generate
+                    demonstration readings.
                   </small>
                 </div>
               )}
@@ -421,7 +507,11 @@ function BatteryIntelligence() {
               <div key={item.label}>
                 <div
                   style={{
-                    height: `${readings.length ? (item.value / readings.length) * 100 : 0}%`,
+                    height: `${
+                      readings.length
+                        ? (item.value / readings.length) * 100
+                        : 0
+                    }%`,
                     minHeight: item.value ? "4px" : "0",
                   }}
                 />
@@ -439,9 +529,7 @@ function BatteryIntelligence() {
             lowBattery.map((vehicle) => (
               <div className="low-battery-row" key={vehicle.vehicle_number}>
                 <div>
-                  <strong>
-                    {formatMetric(vehicle.soc, "%")}
-                  </strong>
+                  <strong>{formatMetric(vehicle.soc, "%")}</strong>
                   <small>{vehicle.vehicle_number}</small>
                 </div>
                 <span>{formatMetric(vehicle.temperature, " °C")}</span>
@@ -466,7 +554,10 @@ function BatteryIntelligence() {
 
             {alerts.length ? (
               alerts.map((alert, index) => (
-                <div className="low-battery-row" key={`${alert.vehicle}-${index}`}>
+                <div
+                  className="low-battery-row"
+                  key={`${alert.vehicle}-${index}`}
+                >
                   <div>
                     <strong>{alert.vehicle}</strong>
                     <small>{alert.detail}</small>
@@ -474,7 +565,9 @@ function BatteryIntelligence() {
                 </div>
               ))
             ) : (
-              <p className="ff-empty">No battery alerts returned by the backend.</p>
+              <p className="ff-empty">
+                No battery alerts returned by the backend.
+              </p>
             )}
           </div>
         </section>
@@ -507,6 +600,7 @@ function BatteryIntelligence() {
                   <span style={{ color: "#542638", fontWeight: 600 }}>
                     {reading.vehicle_number}
                   </span>
+
                   <div
                     style={{
                       height: "10px",
@@ -517,12 +611,16 @@ function BatteryIntelligence() {
                   >
                     <div
                       style={{
-                        width: `${Math.max(0, Math.min(100, Number(reading.soh) || 0))}%`,
+                        width: `${Math.max(
+                          0,
+                          Math.min(100, Number(reading.soh) || 0)
+                        )}%`,
                         height: "100%",
                         background: "#77958c",
                       }}
                     />
                   </div>
+
                   <strong>{formatMetric(reading.soh, "%")}</strong>
                 </div>
               ))}
@@ -534,8 +632,8 @@ function BatteryIntelligence() {
           )}
 
           <p style={{ fontSize: "10px", color: "#81776d", marginTop: "22px" }}>
-            This view uses the latest available backend readings. Historical degradation
-            requires stored readings over time.
+            This view uses the latest available backend readings. Historical
+            degradation requires stored readings over time.
           </p>
         </section>
 
@@ -552,7 +650,13 @@ function BatteryIntelligence() {
             <small>AVERAGE SOH</small>
           </div>
 
-          <p style={{ fontSize: "10px", color: "#81776d", textAlign: "center" }}>
+          <p
+            style={{
+              fontSize: "10px",
+              color: "#81776d",
+              textAlign: "center",
+            }}
+          >
             Based on {readings.length} vehicles with telemetry
           </p>
         </section>
@@ -600,13 +704,16 @@ function BatteryIntelligence() {
                     style={{
                       width: "28px",
                       maxWidth: "75%",
-                      height: `${(item.value / maxTemperatureCount) * 130}px`,
+                      height: `${
+                        (item.value / maxTemperatureCount) * 130
+                      }px`,
                       minHeight: item.value ? "3px" : "0",
                       background: "#713044",
                       borderRadius: "3px 3px 0 0",
                     }}
                   />
                 </div>
+
                 <small
                   style={{
                     fontSize: "10px",
@@ -617,6 +724,7 @@ function BatteryIntelligence() {
                 >
                   {item.label}
                 </small>
+
                 <small style={{ fontSize: "10px", color: "#542638" }}>
                   {item.value}
                 </small>
@@ -632,10 +740,444 @@ function BatteryIntelligence() {
               marginTop: "12px",
             }}
           >
-            TEMPERATURE RANGE (°C) · {formatMetric(averageTemperature, " °C")} AVERAGE
+            TEMPERATURE RANGE (°C) · {formatMetric(averageTemperature, " °C")}{" "}
+            AVERAGE
           </p>
         </section>
       </div>
+
+      {/* BATTERY ML ANOMALY DETECTION SECTION */}
+      <section
+        className="fleet-card"
+        style={{
+          marginTop: "24px",
+          padding: "24px",
+          border: "1px solid #ddd2c1",
+          borderRadius: "9px",
+          background: "#faf7f0",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "12px",
+            marginBottom: "20px",
+          }}
+        >
+          <div>
+            <h3
+              style={{
+                color: "#542638",
+                fontSize: "18px",
+                margin: "0 0 6px",
+              }}
+            >
+              <Activity
+                size={18}
+                style={{ display: "inline", marginRight: "8px" }}
+              />
+              ML Battery Anomaly Detection
+            </h3>
+
+            <p style={{ color: "#81776d", fontSize: "11px", margin: 0 }}>
+              Machine learning analysis of battery telemetry patterns
+            </p>
+          </div>
+
+          <span
+            style={{
+              padding: "7px 11px",
+              borderRadius: "5px",
+              background: "#eee5d9",
+              color: "#542638",
+              fontSize: "10px",
+              fontWeight: 700,
+            }}
+          >
+            ISOLATION FOREST
+          </span>
+        </div>
+
+        {anomalyError && (
+          <div
+            style={{
+              padding: "13px",
+              borderRadius: "6px",
+              background: "#f8e9e7",
+              color: "#853b50",
+              fontSize: "12px",
+              marginBottom: "16px",
+            }}
+          >
+            <strong>ML API connection issue:</strong> {anomalyError}
+            <p style={{ margin: "6px 0 0" }}>
+              Check that the backend anomaly-detection endpoint is running.
+            </p>
+          </div>
+        )}
+
+        {!anomalyError && anomalyData.length > 0 && (
+          <>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+                gap: "12px",
+                marginBottom: "22px",
+              }}
+            >
+              {[
+                {
+                  label: "NORMAL",
+                  count: normalCount,
+                  color: "#66847e",
+                },
+                {
+                  label: "WARNING",
+                  count: warningCount,
+                  color: "#ac845e",
+                },
+                {
+                  label: "ANOMALY",
+                  count: anomalyCount,
+                  color: "#853b50",
+                },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  style={{
+                    padding: "16px",
+                    border: "1px solid #e2d8c9",
+                    borderRadius: "7px",
+                    background: "#f3eee5",
+                  }}
+                >
+                  <small
+                    style={{
+                      color: "#81776d",
+                      fontSize: "10px",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {item.label}
+                  </small>
+
+                  <div
+                    style={{
+                      fontSize: "27px",
+                      fontWeight: 700,
+                      color: item.color,
+                      marginTop: "5px",
+                    }}
+                  >
+                    {item.count}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <h4
+              style={{
+                color: "#542638",
+                fontSize: "11px",
+                marginBottom: "13px",
+              }}
+            >
+              VEHICLE ANOMALY ANALYSIS
+            </h4>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+                gap: "14px",
+              }}
+            >
+              {anomalyData.map((item, index) => {
+                const category = item.category || "Normal";
+                const score = Number(item.anomaly_score);
+                const color = getAnomalyColor(category);
+                const factors = getFactors(item);
+                const recommendations = getRecommendations(item);
+
+                return (
+                  <div
+                    key={item.vehicle_id ?? item.vehicle_number ?? index}
+                    style={{
+                      border: "1px solid #e2d8c9",
+                      borderLeft: `4px solid ${color}`,
+                      borderRadius: "7px",
+                      padding: "16px",
+                      background: "#fdfbf6",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "8px",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <strong style={{ color: "#542638", fontSize: "13px" }}>
+                        {item.vehicle_number ||
+                          item.registration_number ||
+                          `Vehicle ${item.vehicle_id ?? index + 1}`}
+                      </strong>
+
+                      <span
+                        style={{
+                          color,
+                          background: `${color}18`,
+                          borderRadius: "4px",
+                          padding: "5px 8px",
+                          fontSize: "10px",
+                          fontWeight: 700,
+                        }}
+                      >
+                        {String(category).toUpperCase()}
+                      </span>
+                    </div>
+
+                    <div style={{ marginTop: "16px" }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                        }}
+                      >
+                        <small style={{ color: "#81776d", fontSize: "10px" }}>
+                          ANOMALY SCORE
+                        </small>
+
+                        <strong style={{ color, fontSize: "20px" }}>
+                          {Number.isFinite(score)
+                            ? `${score.toFixed(1)}%`
+                            : "—"}
+                        </strong>
+                      </div>
+
+                      <div
+                        style={{
+                          height: "7px",
+                          background: "#e8e1d6",
+                          borderRadius: "10px",
+                          overflow: "hidden",
+                          marginTop: "8px",
+                        }}
+                      >
+                        <div
+                          style={{
+                            height: "100%",
+                            width: `${Math.max(
+                              0,
+                              Math.min(100, Number.isFinite(score) ? score : 0)
+                            )}%`,
+                            background: color,
+                            borderRadius: "10px",
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ marginTop: "17px" }}>
+                      <small
+                        style={{
+                          color: "#542638",
+                          fontWeight: 700,
+                          fontSize: "10px",
+                        }}
+                      >
+                        CONTRIBUTING FACTORS
+                      </small>
+
+                      {factors.length > 0 ? (
+                        <ul
+                          style={{
+                            paddingLeft: "17px",
+                            margin: "8px 0",
+                            color: "#655b52",
+                            fontSize: "11px",
+                            lineHeight: 1.7,
+                          }}
+                        >
+                          {factors.map((factor, factorIndex) => (
+                            <li key={factorIndex}>
+                              {typeof factor === "string"
+                                ? factor
+                                : factor.description ||
+                                  factor.message ||
+                                  JSON.stringify(factor)}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p
+                          style={{
+                            color: "#81776d",
+                            fontSize: "11px",
+                          }}
+                        >
+                          No specific contributing factors reported.
+                        </p>
+                      )}
+                    </div>
+
+                    <div style={{ marginTop: "14px" }}>
+                      <small
+                        style={{
+                          color: "#542638",
+                          fontWeight: 700,
+                          fontSize: "10px",
+                        }}
+                      >
+                        RECOMMENDATIONS
+                      </small>
+
+                      {recommendations.length > 0 ? (
+                        <ul
+                          style={{
+                            paddingLeft: "17px",
+                            margin: "8px 0 0",
+                            color: "#655b52",
+                            fontSize: "11px",
+                            lineHeight: 1.7,
+                          }}
+                        >
+                          {recommendations.map((recommendation, recIndex) => (
+                            <li key={recIndex}>
+                              {typeof recommendation === "string"
+                                ? recommendation
+                                : recommendation.description ||
+                                  recommendation.message ||
+                                  JSON.stringify(recommendation)}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p
+                          style={{
+                            color: "#81776d",
+                            fontSize: "11px",
+                          }}
+                        >
+                          No recommendations returned.
+                        </p>
+                      )}
+                    </div>
+
+                    <p
+                      style={{
+                        margin: "13px 0 0",
+                        fontSize: "10px",
+                        color: "#81776d",
+                      }}
+                    >
+                      Telemetry source: {item.source || "Backend telemetry"}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {!anomalyError && anomalyData.length === 0 && (
+          <div
+            style={{
+              padding: "25px 12px",
+              textAlign: "center",
+              color: "#81776d",
+              fontSize: "12px",
+            }}
+          >
+            <ShieldCheck
+              size={25}
+              style={{ display: "block", margin: "0 auto 10px" }}
+            />
+            {loading
+              ? "Loading battery anomaly analysis..."
+              : "No anomaly predictions are currently available."}
+          </div>
+        )}
+
+        {anomalyModelInfo && (
+          <div
+            style={{
+              marginTop: "22px",
+              padding: "15px",
+              background: "#f1eadf",
+              borderRadius: "6px",
+              fontSize: "11px",
+              color: "#655b52",
+              lineHeight: 1.7,
+            }}
+          >
+            <strong style={{ color: "#542638" }}>
+              MODEL INFORMATION
+            </strong>
+
+            <p style={{ margin: "7px 0 0" }}>
+              Model:{" "}
+              {anomalyModelInfo.model ||
+                anomalyModelInfo.model_name ||
+                "Isolation Forest"}
+            </p>
+
+            {anomalyModelInfo.training_samples !== undefined && (
+              <p style={{ margin: "3px 0 0" }}>
+                Training samples: {anomalyModelInfo.training_samples}
+              </p>
+            )}
+
+            {anomalyModelInfo.training_data && (
+              <p style={{ margin: "3px 0 0" }}>
+                Training data: {anomalyModelInfo.training_data}
+              </p>
+            )}
+
+            {anomalyModelInfo.score_description && (
+              <p style={{ margin: "3px 0 0" }}>
+                Score: {anomalyModelInfo.score_description}
+              </p>
+            )}
+
+            {anomalyModelInfo.limitation && (
+              <p style={{ margin: "7px 0 0" }}>
+                Limitation: {anomalyModelInfo.limitation}
+              </p>
+            )}
+
+            {anomalyModelInfo.limitations && (
+              <p style={{ margin: "7px 0 0" }}>
+                Limitations:{" "}
+                {Array.isArray(anomalyModelInfo.limitations)
+                  ? anomalyModelInfo.limitations.join(" ")
+                  : anomalyModelInfo.limitations}
+              </p>
+            )}
+          </div>
+        )}
+
+        <p
+          style={{
+            marginTop: "17px",
+            color: "#81776d",
+            fontSize: "10px",
+            lineHeight: 1.6,
+          }}
+        >
+          Experimental ML anomaly analysis using a synthetic demonstration
+          baseline. Results are not validated against real-world EV battery
+          failures and should not be treated as confirmed battery faults.
+          Existing threshold-based battery alerts remain separate.
+        </p>
+      </section>
 
       <p
         style={{
@@ -645,9 +1187,9 @@ function BatteryIntelligence() {
           lineHeight: 1.6,
         }}
       >
-        Battery readings are demonstration/simulated telemetry supplied by the
-        FastFleet backend. They are not measurements from physical EV battery
-        hardware. Charts only use readings returned by the backend.
+        Battery readings are demonstration/simulated telemetry supplied by
+        the FastFleet backend. They are not measurements from physical EV
+        battery hardware. Charts only use readings returned by the backend.
       </p>
     </div>
   );
