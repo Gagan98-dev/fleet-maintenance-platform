@@ -1,0 +1,801 @@
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  Activity, AlertTriangle, BatteryCharging, Bell, Bus, Car, CheckCircle2,
+  ChevronDown, Clock3, Crosshair, Gauge, MapPin, Menu, Minus, Plus,
+  RefreshCw, Search, ShieldAlert, Truck, Wrench, Zap, X
+} from "lucide-react";
+import {
+  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
+} from "recharts";
+import {
+  CircleMarker, MapContainer, TileLayer,
+  Tooltip as MapTooltip, useMap
+} from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import "./App.css";
+import BatteryIntelligence from "./pages/BatteryIntelligence";
+import ChargingOperations from "./pages/ChargingOperations";
+
+const API = "/api";
+
+// Sample coordinates and battery readings are for demonstration only.
+// Vehicle identity and driver information come from the backend.
+const demoVehicles = [
+  { position: [12.9716, 77.5946], soc: 78, soh: 91, temperature: 34, speed: 42, odometer: "42,180", route: "R-13", depot: "Whitefield" },
+  { position: [13.1007, 77.5963], soc: 65, soh: 86, temperature: 32, speed: 0, odometer: "26,596", route: "R-08", depot: "Yelahanka" },
+  { position: [13.0285, 77.5197], soc: 47, soh: 88, temperature: 36, speed: 31, odometer: "31,204", route: "R-21", depot: "Peenya" },
+  { position: [12.9698, 77.7500], soc: 83, soh: 94, temperature: 31, speed: 0, odometer: "18,420", route: "R-02", depot: "Whitefield" },
+  { position: [12.9250, 77.5830], soc: 72, soh: 96, temperature: 34, speed: 38, odometer: "18,420", route: "R-05", depot: "Jayanagar" },
+  { position: [13.0358, 77.5970], soc: 64, soh: 94, temperature: 31, speed: 0, odometer: "12,110", route: "R-05", depot: "Hebbal" },
+  { position: [12.9352, 77.6245], soc: 71, soh: 92, temperature: 32, speed: 0, odometer: "9,802", route: "R-17", depot: "Koramangala" },
+  { position: [13.0100, 77.5400], soc: 54, soh: 90, temperature: 35, speed: 0, odometer: "51,003", route: "R-11", depot: "Peenya" },
+];
+
+const alerts = [
+  { vehicle: "Sample vehicle 1", detail: "Illustrative alert for demonstration", time: "Demo" },
+  { vehicle: "Sample vehicle 2", detail: "Illustrative alert for demonstration", time: "Demo" },
+];
+
+const trendData = [
+  { month: "Jun", value: 0 },
+  { month: "Jul", value: 0 },
+  { month: "Aug", value: 0 },
+  { month: "Sept", value: 0 },
+  { month: "Oct", value: 2 },
+  { month: "Nov", value: 1 },
+];
+
+function MapRecenter({ center }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (center) map.setView(center, 11);
+  }, [center, map]);
+
+  return null;
+}
+
+function App() {
+  const [page, setPage] = useState("dashboard");
+  const [vehicles, setVehicles] = useState([]);
+  const [drivers, setDrivers] = useState([]);
+  const [maintenance, setMaintenance] = useState([]);
+  const [apiStatus, setApiStatus] = useState("loading");
+  const [lastUpdated, setLastUpdated] = useState(new Date());
+  const [search, setSearch] = useState("");
+  const [mapSearch, setMapSearch] = useState("");
+  const [filter, setFilter] = useState("ALL");
+  const [selected, setSelected] = useState(null);
+  const [range, setRange] = useState("30D");
+  const [mobileMenu, setMobileMenu] = useState(false);
+
+  async function loadData() {
+    setApiStatus("loading");
+
+    try {
+      const [v, d, m] = await Promise.all([
+        fetch(`${API}/vehicles`).then(r => {
+          if (!r.ok) throw new Error("Vehicles API");
+          return r.json();
+        }),
+        fetch(`${API}/drivers`).then(r => {
+          if (!r.ok) throw new Error("Drivers API");
+          return r.json();
+        }),
+        fetch(`${API}/maintenance`).then(r => {
+          if (!r.ok) throw new Error("Maintenance API");
+          return r.json();
+        }),
+      ]);
+
+      setVehicles(Array.isArray(v) ? v : []);
+      setDrivers(Array.isArray(d) ? d : []);
+      setMaintenance(Array.isArray(m) ? m : []);
+      setApiStatus("connected");
+      setLastUpdated(new Date());
+    } catch (error) {
+      console.error("Backend connection error:", error);
+      setApiStatus("offline");
+    }
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const activeCount = vehicles.filter(
+    v => (v.status || "").toLowerCase() === "active"
+  ).length;
+
+  const pendingCount = maintenance.filter(
+    m => (m.status || "Pending").toLowerCase() !== "completed"
+  ).length;
+
+  const totalCost = maintenance.reduce(
+    (sum, m) => sum + (Number(m.cost) || 0), 0
+  );
+
+  // Build map records from actual backend vehicles.
+  const mapVehicles = useMemo(() => {
+    return vehicles.map((v, i) => {
+      const sample = demoVehicles[i % demoVehicles.length];
+
+      return {
+        ...sample,
+        id: v.id,
+        vehicle_number: v.vehicle_number || "Unknown vehicle",
+        model: v.model || "Unknown model",
+        vehicle_type: v.vehicle_type || "Vehicle",
+        status: v.status || "Active",
+        driver:
+          typeof v.driver === "object"
+            ? v.driver?.name || "Unassigned"
+            : v.driver || "Unassigned",
+      };
+    });
+  }, [vehicles]);
+
+  const filteredMapVehicles = useMemo(() => {
+    return mapVehicles.filter(v => {
+      const type = (v.vehicle_type || "").toLowerCase();
+
+      const typeMatch =
+        filter === "ALL" ||
+        (filter === "TWO-WHEELERS" && type.includes("two")) ||
+        (filter === "THREE-WHEELERS" && type.includes("three")) ||
+        (filter === "CARS" && type.includes("car")) ||
+        (filter === "VANS" && type.includes("van")) ||
+        (filter === "BUSES" && type.includes("bus"));
+
+      const query = mapSearch.toLowerCase();
+
+      const searchMatch =
+        `${v.vehicle_number} ${v.model} ${v.driver}`
+          .toLowerCase()
+          .includes(query);
+
+      return typeMatch && searchMatch;
+    });
+  }, [mapVehicles, filter, mapSearch]);
+
+  // Keep the selected vehicle valid when filters or backend records change.
+  const selectedMapVehicle =
+    filteredMapVehicles.find(v => v.id === selected?.id) ||
+    filteredMapVehicles[0] ||
+    null;
+
+  const visibleVehicles = vehicles.filter(v =>
+    `${v.vehicle_number || ""} ${v.model || ""} ${v.driver || ""}`
+      .toLowerCase()
+      .includes(search.toLowerCase())
+  );
+
+  const statusCounts = [
+    { name: "Operational", count: activeCount, color: "#542638" },
+    { name: "Charging", count: 0, color: "#6d8981" },
+    { name: "Idle", count: 0, color: "#9baaa5" },
+    { name: "Maintenance", count: pendingCount, color: "#b18b64" },
+    { name: "Critical alert", count: 0, color: "#853b50" },
+  ];
+
+  const formatDate = lastUpdated.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+  return (
+    <div className="ff-app">
+      <aside className={`ff-sidebar ${mobileMenu ? "open" : ""}`}>
+        <div className="ff-brand">
+          <div className="ff-brand-mark"><Zap size={21} /></div>
+          <div>
+            <strong>EV FASTFLEET</strong>
+            <span>INTELLIGENT OPERATIONS</span>
+          </div>
+          <button
+            className="ff-close-menu"
+            onClick={() => setMobileMenu(false)}
+            aria-label="Close menu"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="ff-nav-label">WORKSPACE</div>
+
+        <button
+          className={`ff-nav-item ${page === "dashboard" ? "active" : ""}`}
+          onClick={() => {
+            setPage("dashboard");
+            setMobileMenu(false);
+          }}
+        >
+          <Activity size={17} /> Dashboard
+        </button>
+
+        <button
+          className={`ff-nav-item ${page === "map" ? "active" : ""}`}
+          onClick={() => {
+            setPage("map");
+            setMobileMenu(false);
+          }}
+        >
+          <MapPin size={17} /> Fleet Map
+          <span className="ff-map-tag">MAP</span>
+        </button>
+
+        <div className="ff-sidebar-bottom">
+          <div className="ff-help">
+            <span className="ff-help-icon">?</span>
+            <div><b>Need a hand?</b><small>Fleet workspace</small></div>
+          </div>
+
+          <div className="ff-user">
+            <div className="ff-avatar">G</div>
+            <div><b>Fleet Admin</b><small>Administrator</small></div>
+            <ChevronDown size={14} />
+          </div>
+
+          <small className="ff-workspace-foot">
+            EV FASTFLEET · WORKSPACE
+          </small>
+        </div>
+      </aside>
+
+      <main className="ff-main">
+        <header className="ff-topbar">
+          <button
+            className="ff-menu-button"
+            onClick={() => setMobileMenu(true)}
+            aria-label="Open menu"
+          >
+            <Menu />
+          </button>
+
+          <div className="ff-mobile-title">EV FASTFLEET</div>
+
+          <div className="ff-top-title">
+            <strong>EV FASTFLEET</strong>
+            <span>Intelligent Operations for Electric Fleets.</span>
+          </div>
+
+          <div className="ff-top-actions">
+            <div className="ff-company">
+              Metro Logistics Pvt. Ltd. <ChevronDown size={14} />
+            </div>
+
+            <label className="ff-search">
+              <Search size={16} />
+              <input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search registration, vehicle or driver..."
+              />
+            </label>
+
+            <div className="ff-ranges">
+              {["24H", "7D", "30D", "90D"].map(r => (
+                <button
+                  key={r}
+                  className={range === r ? "selected" : ""}
+                  onClick={() => setRange(r)}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+
+            <button className="ff-icon-button" aria-label="Notifications">
+              <Bell size={18} /><i>4</i>
+            </button>
+
+            <div className="ff-profile">AR</div>
+          </div>
+        </header>
+
+        {page === "dashboard" ? (
+          <section className="ff-dashboard">
+            <div className="ff-section-heading">
+              <div>
+                <small>01 / FLEET COMMAND</small>
+                <h1>Fleet command dashboard</h1>
+                <p>Your fleet at a glance, with operational intelligence.</p>
+              </div>
+              <div className="ff-demo-meta">
+                <span className="ff-demo-pill">DEMONSTRATION DATA</span>
+                <span>BACKEND VEHICLES · {vehicles.length} RECORDS</span>
+              </div>
+            </div>
+
+            <div className="ff-dashboard-grid">
+              <section className="ff-command-card">
+                <div className="ff-command-top">
+                  <span>FLEET OVERVIEW</span>
+                  <span className="ff-demo-pill">ILLUSTRATIVE TELEMETRY</span>
+                </div>
+
+                <div className="ff-operational-row">
+                  <div className="ff-big-number">{activeCount}</div>
+                  <div className="ff-operational-copy">
+                    <h2>Operational <em>EVs</em></h2>
+                    <p>{vehicles.length ? Math.round(activeCount / vehicles.length * 100) : 0}% of registered vehicles active</p>
+                    <small>Based on backend vehicle status</small>
+                  </div>
+                  <div className="ff-total">
+                    <small>TOTAL FLEET</small>
+                    <strong>{vehicles.length}</strong>
+                    <span>Registered vehicles</span>
+                  </div>
+                </div>
+
+                <div className="ff-fleet-squares" aria-label="Fleet status visualisation">
+                  {vehicles.map(v => (
+                    <span
+                      key={v.id}
+                      className={
+                        (v.status || "").toLowerCase() === "active"
+                          ? "operational"
+                          : (v.status || "").toLowerCase().includes("maint")
+                            ? "maintenance"
+                            : "charging"
+                      }
+                    />
+                  ))}
+                </div>
+
+                <div className="ff-legend">
+                  {statusCounts.map(s => (
+                    <span key={s.name}>
+                      <i style={{ background: s.color }} />
+                      {s.name} <b>{s.count}</b>
+                    </span>
+                  ))}
+                </div>
+
+                <p className="ff-square-note">
+                  Each square represents one registered backend vehicle.
+                </p>
+
+                <div className="ff-mini-stats">
+                  <div>
+                    <small>CHARGING</small>
+                    <strong className="sage">—</strong>
+                    <span>Telemetry not connected</span>
+                  </div>
+                  <div>
+                    <small>IDLE</small>
+                    <strong className="muted-green">—</strong>
+                    <span>Telemetry not connected</span>
+                  </div>
+                  <div>
+                    <small>MAINTENANCE</small>
+                    <strong className="ochre">{pendingCount}</strong>
+                    <span>Pending records</span>
+                  </div>
+                </div>
+              </section>
+
+              <div className="ff-right-stack">
+                <section className="ff-alert-card">
+                  <div className="ff-card-eyebrow">
+                    <span>CRITICAL ALERTS</span>
+                    <small>DEMO</small>
+                  </div>
+                  <div className="ff-alert-total">
+                    <strong>—</strong>
+                    <span>Live alert integration not connected</span>
+                  </div>
+                  <div className="ff-alert-list">
+                    {alerts.map((a, i) => (
+                      <div className="ff-alert-row" key={i}>
+                        <i />
+                        <div><b>{a.vehicle}</b><p>{a.detail}</p></div>
+                        <time>{a.time}</time>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="ff-insights-card">
+                  <div className="ff-card-eyebrow">
+                    <span>AI FLEET INSIGHTS</span>
+                    <small>PLANNED</small>
+                  </div>
+                  <ul>
+                    <li>Battery health analysis can be added after EV telemetry integration.</li>
+                    <li>Maintenance history can support future predictive maintenance models.</li>
+                    <li>Charging and energy analytics are planned enhancements.</li>
+                  </ul>
+                  <small className="ff-demo-disclaimer">
+                    These are proposed capabilities, not active AI predictions.
+                  </small>
+                </section>
+              </div>
+            </div>
+
+            <div className="ff-lower-grid">
+              <section className="ff-data-card">
+                <div className="ff-card-heading">
+                  <div>
+                    <small>FLEET REGISTER</small>
+                    <h3>Registered vehicles</h3>
+                    <p>Live records from your FastAPI backend</p>
+                  </div>
+                  <span className="ff-count-pill">{vehicles.length} records</span>
+                </div>
+
+                <div className="ff-table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>VEHICLE</th><th>MODEL</th><th>DRIVER</th><th>STATUS</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleVehicles.slice(0, 5).map(v => (
+                        <tr key={v.id}>
+                          <td><b>{v.vehicle_number}</b></td>
+                          <td>{v.model}</td>
+                          <td>{v.driver || "Unassigned"}</td>
+                          <td><span className="ff-status">{v.status || "Active"}</span></td>
+                        </tr>
+                      ))}
+                      {visibleVehicles.length === 0 && (
+                        <tr>
+                          <td colSpan="4" className="ff-empty">
+                            {vehicles.length
+                              ? "No matching vehicles."
+                              : "No vehicle records returned by the backend yet."}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section className="ff-data-card ff-maintenance-card">
+                <div className="ff-card-heading">
+                  <div>
+                    <small>SERVICE SCHEDULE</small>
+                    <h3>Upcoming maintenance</h3>
+                    <p>Based on saved maintenance records</p>
+                  </div>
+                  <Wrench size={19} />
+                </div>
+
+                {maintenance.slice(0, 4).map(m => (
+                  <div className="ff-maint-row" key={m.id}>
+                    <span><Wrench size={15} /></span>
+                    <div>
+                      <b>{m.maintenance_type || "Service"}</b>
+                      <small>{m.description || "Scheduled maintenance"}</small>
+                    </div>
+                    <em>{m.status || "Pending"}</em>
+                  </div>
+                ))}
+
+                {!maintenance.length && (
+                  <div className="ff-empty-maint">No maintenance records yet.</div>
+                )}
+
+                <div className="ff-cost-line">
+                  <span>Total recorded maintenance cost</span>
+                  <b>₹{totalCost.toLocaleString("en-IN")}</b>
+                </div>
+              </section>
+            </div>
+
+            <div className={`ff-connection ${apiStatus}`}>
+              <span />
+              {apiStatus === "connected"
+                ? `Backend connected · Updated ${formatDate}`
+                : apiStatus === "loading"
+                  ? "Connecting to FastAPI..."
+                  : "Backend unavailable"}
+              <button onClick={loadData}>
+                <RefreshCw size={13} /> Refresh data
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section className="ff-map-page">
+            <div className="ff-map-heading">
+              <div>
+                <small>02</small>
+                <h1>Fleet Map <em>overview</em></h1>
+                <p>
+                  Backend vehicle records with illustrative Bengaluru locations.
+                  No live GPS is connected.
+                </p>
+              </div>
+              <div className="ff-demo-pill">DEMO LOCATIONS</div>
+            </div>
+
+            <div className="ff-map-toolbar">
+              <div className="ff-filter-list">
+                {["ALL", "TWO-WHEELERS", "THREE-WHEELERS", "CARS", "VANS", "BUSES"].map(f => (
+                  <button
+                    key={f}
+                    className={filter === f ? "active" : ""}
+                    onClick={() => setFilter(f)}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+
+              <span>
+                {filteredMapVehicles.length} OF {mapVehicles.length} VEHICLES SHOWN
+              </span>
+
+              <label className="ff-map-search">
+                <Search size={15} />
+                <input
+                  value={mapSearch}
+                  onChange={e => setMapSearch(e.target.value)}
+                  placeholder="Find vehicle or driver"
+                />
+              </label>
+            </div>
+
+            <div className="ff-map-layout">
+              <div className="ff-map-canvas">
+                <MapContainer
+                  center={[12.9716, 77.5946]}
+                  zoom={11}
+                  scrollWheelZoom={true}
+                  zoomControl={false}
+                >
+                  <MapRecenter
+                    center={selectedMapVehicle?.position || [12.9716, 77.5946]}
+                  />
+
+                  <TileLayer
+                    attribution="&copy; OpenStreetMap contributors"
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  />
+
+                  {filteredMapVehicles.map(v => (
+                    <CircleMarker
+                      key={v.id}
+                      center={v.position}
+                      radius={selectedMapVehicle?.id === v.id ? 9 : 6}
+                      pathOptions={{
+                        color: selectedMapVehicle?.id === v.id ? "#542638" : "#f8f4eb",
+                        weight: selectedMapVehicle?.id === v.id ? 3 : 2,
+                        fillColor:
+                          (v.status || "").toLowerCase().includes("maint")
+                            ? "#b18b64"
+                            : (v.status || "").toLowerCase().includes("charg")
+                              ? "#6d8981"
+                              : "#82988c",
+                        fillOpacity: 1,
+                      }}
+                      eventHandlers={{
+                        click: () => setSelected(v),
+                      }}
+                    >
+                      <MapTooltip>{v.vehicle_number}</MapTooltip>
+                    </CircleMarker>
+                  ))}
+                </MapContainer>
+
+                <div className="ff-map-controls">
+                  <button onClick={() => document.querySelector(".leaflet-control-zoom-in")?.click()}>
+                    <Plus size={17} />
+                  </button>
+                  <button onClick={() => document.querySelector(".leaflet-control-zoom-out")?.click()}>
+                    <Minus size={17} />
+                  </button>
+                  <button onClick={() => setSelected(filteredMapVehicles[0] || null)}>
+                    <Crosshair size={16} />
+                  </button>
+                </div>
+
+                <div className="ff-map-legend">
+                  {["Vehicles", "Demo locations", "Operational", "Charging", "Idle", "Maintenance"].map(l => (
+                    <span key={l} className="legend-status">{l}</span>
+                  ))}
+                </div>
+              </div>
+
+              <aside className="ff-selected-panel">
+                {selectedMapVehicle ? (
+                  <>
+                    <small>SELECTED BACKEND VEHICLE</small>
+                    <h3>{selectedMapVehicle.vehicle_number}</h3>
+                    <p>
+                      <b>{selectedMapVehicle.model}</b> · {selectedMapVehicle.vehicle_type}
+                    </p>
+
+                    <span className="ff-critical-badge">
+                      <i /> {selectedMapVehicle.status}
+                    </span>
+
+                    <div className="ff-soc-label">
+                      <small>DEMO STATE OF CHARGE</small>
+                      <strong>{selectedMapVehicle.soc}<sup>%</sup></strong>
+                      <span>Illustrative value only</span>
+                    </div>
+
+                    <div className="ff-battery-bars">
+                      {Array.from({ length: 10 }, (_, i) => (
+                        <i
+                          key={i}
+                          className={i < Math.round(selectedMapVehicle.soc / 10) ? "filled" : ""}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="ff-vehicle-details">
+                      <div><small>DRIVER</small><b>{selectedMapVehicle.driver}</b></div>
+                      <div><small>ROUTE</small><b>{selectedMapVehicle.route}</b></div>
+                      <div><small>DEMO SOH</small><b>{selectedMapVehicle.soh}%</b></div>
+                      <div><small>DEMO PACK TEMP</small><b className="temp">{selectedMapVehicle.temperature}°C</b></div>
+                      <div><small>DEMO SPEED</small><b>{selectedMapVehicle.speed} km/h</b></div>
+                      <div><small>DEMO ODOMETER</small><b>{selectedMapVehicle.odometer}</b></div>
+                      <div><small>DEMO DEPOT</small><b>{selectedMapVehicle.depot}</b></div>
+                      <div><small>UPDATED</small><b>Sample data</b></div>
+                    </div>
+
+                    <div className="ff-panel-buttons">
+                      <button onClick={() => setPage("dashboard")}>Dashboard</button>
+                      <button onClick={() => alert("Dispatch actions will be connected in a later module.")}>
+                        Dispatch
+                      </button>
+                    </div>
+
+                    <p className="ff-map-note">
+                      Vehicle identity and driver are from your backend.
+                      Coordinates and telemetry are illustrative. Actual GPS/BMS
+                      integration is not connected.
+                    </p>
+                  </>
+                ) : (
+                  <div className="ff-empty">
+                    {mapVehicles.length === 0
+                      ? "No vehicles are registered in the backend yet."
+                      : "No vehicles match this filter or search."}
+                  </div>
+                )}
+              </aside>
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default App;
+
+$path = "src\App.jsx"
+
+$content = [System.IO.File]::ReadAllText((Resolve-Path $path))
+$content = $content -replace "`r`n", "`n"
+
+function Replace-Once($old, $new, $description) {
+    $script:content = $script:content.Replace($old, $new)
+    if (-not $script:content.Contains($new)) {
+        throw "Could not apply: $description. No file was saved."
+    }
+}
+
+Replace-Once 'import { useEffect, useMemo, useState } from "react";' 'import { useCallback, useEffect, useMemo, useState } from "react";' "React imports"
+
+Replace-Once @'
+import {
+  Activity, AlertTriangle, BatteryCharging, Bell, Bus, Car, CheckCircle2,
+  ChevronDown, Clock3, Crosshair, Gauge, MapPin, Menu, Minus, Plus,
+  RefreshCw, Search, ShieldAlert, Truck, Wrench, Zap, X
+} from "lucide-react";
+'@ @'
+import {
+  Activity, BatteryCharging, Bell, ChevronDown, Crosshair,
+  MapPin, Menu, Minus, Plus, RefreshCw, Search, Wrench, Zap, X
+} from "lucide-react";
+'@ "Icon imports"
+
+Replace-Once @'
+import {
+  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
+} from "recharts";
+'@ "" "Unused chart imports"
+
+Replace-Once @'
+const trendData = [
+  { month: "Jun", value: 0 },
+  { month: "Jul", value: 0 },
+  { month: "Aug", value: 0 },
+  { month: "Sept", value: 0 },
+  { month: "Oct", value: 2 },
+  { month: "Nov", value: 1 },
+];
+
+'@ "" "Unused trend data"
+
+Replace-Once @'
+  async function loadData() {
+    setApiStatus("loading");
+'@ @'
+  const loadData = useCallback(async () => {
+'@ "Backend loading function"
+
+Replace-Once @'
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+'@ @'
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+'@ "React effect"
+
+Replace-Once @'
+          <span className="ff-map-tag">MAP</span>
+        </button>
+
+        <div className="ff-sidebar-bottom">
+'@ @'
+          <span className="ff-map-tag">MAP</span>
+        </button>
+
+        <button
+          className={`ff-nav-item ${page === "battery" ? "active" : ""}`}
+          onClick={() => {
+            setPage("battery");
+            setMobileMenu(false);
+          }}
+        >
+          <BatteryCharging size={17} /> Battery Intelligence
+        </button>
+
+        <button
+          className={`ff-nav-item ${page === "charging" ? "active" : ""}`}
+          onClick={() => {
+            setPage("charging");
+            setMobileMenu(false);
+          }}
+        >
+          <Zap size={17} /> Charging Operations
+        </button>
+
+        <div className="ff-sidebar-bottom">
+'@ "New navigation buttons"
+
+Replace-Once @'
+        ) : (
+          <section className="ff-map-page">
+'@ @'
+        ) : page === "map" ? (
+          <section className="ff-map-page">
+'@ "Map page condition"
+
+Replace-Once @'
+          </section>
+        )}
+      </main>
+'@ @'
+          </section>
+        ) : page === "battery" ? (
+          <BatteryIntelligence />
+        ) : (
+          <ChargingOperations />
+        )}
+      </main>
+'@ "Page navigation"
+
+[System.IO.File]::WriteAllText(
+    (Resolve-Path $path),
+    $content,
+    [System.Text.UTF8Encoding]::new($false)
+)
+
+Write-Host "`nApp.jsx updated successfully!" -ForegroundColor Green

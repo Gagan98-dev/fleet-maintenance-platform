@@ -12,16 +12,73 @@ import {
 
 import "leaflet/dist/leaflet.css";
 
-const demoVehicles = [
-  { position: [12.9716, 77.5946], soc: 78, soh: 91, temperature: 34, speed: 42, odometer: "42,180", route: "R-13", depot: "Whitefield" },
-  { position: [13.1007, 77.5963], soc: 65, soh: 86, temperature: 32, speed: 0, odometer: "26,596", route: "R-08", depot: "Yelahanka" },
-  { position: [13.0285, 77.5197], soc: 47, soh: 88, temperature: 36, speed: 31, odometer: "31,204", route: "R-21", depot: "Peenya" },
-  { position: [12.9698, 77.7500], soc: 83, soh: 94, temperature: 31, speed: 0, odometer: "18,420", route: "R-02", depot: "Whitefield" },
-  { position: [12.9250, 77.5830], soc: 72, soh: 96, temperature: 34, speed: 38, odometer: "18,420", route: "R-05", depot: "Jayanagar" },
-  { position: [13.0358, 77.5970], soc: 64, soh: 94, temperature: 31, speed: 0, odometer: "12,110", route: "R-05", depot: "Hebbal" },
-  { position: [12.9352, 77.6245], soc: 71, soh: 92, temperature: 32, speed: 0, odometer: "9,802", route: "R-17", depot: "Koramangala" },
-  { position: [13.0100, 77.5400], soc: 54, soh: 90, temperature: 35, speed: 0, odometer: "51,003", route: "R-11", depot: "Peenya" },
+// 50 illustrative vehicle locations across Bengaluru
+const bengaluruLocations = [
+  { area: "Whitefield", lat: 12.9698, lng: 77.75 },
+  { area: "Yelahanka", lat: 13.1007, lng: 77.5963 },
+  { area: "Peenya", lat: 13.0285, lng: 77.5197 },
+  { area: "Jayanagar", lat: 12.925, lng: 77.583 },
+  { area: "Hebbal", lat: 13.0358, lng: 77.597 },
+  { area: "Koramangala", lat: 12.9352, lng: 77.6245 },
+  { area: "Electronic City", lat: 12.8452, lng: 77.6602 },
+  { area: "Marathahalli", lat: 12.9591, lng: 77.6974 },
+  { area: "KR Puram", lat: 13.0075, lng: 77.695 },
+  { area: "Indiranagar", lat: 12.9784, lng: 77.6408 },
+  { area: "Rajajinagar", lat: 12.9916, lng: 77.555 },
+  { area: "Malleshwaram", lat: 13.0035, lng: 77.57 },
+  { area: "BTM Layout", lat: 12.9166, lng: 77.6101 },
+  { area: "HSR Layout", lat: 12.9116, lng: 77.6389 },
+  { area: "Banashankari", lat: 12.9255, lng: 77.5468 },
+  { area: "Basavanagudi", lat: 12.9406, lng: 77.5738 },
+  { area: "Vijayanagar", lat: 12.9719, lng: 77.535 },
+  { area: "Bellandur", lat: 12.9304, lng: 77.6784 },
+  { area: "Sarjapur Road", lat: 12.9081, lng: 77.679 },
+  { area: "Bommanahalli", lat: 12.907, lng: 77.624 },
+  { area: "RT Nagar", lat: 13.0196, lng: 77.5968 },
+  { area: "Sahakara Nagar", lat: 13.0621, lng: 77.58 },
+  { area: "Hennur", lat: 13.0358, lng: 77.644 },
+  { area: "Thanisandra", lat: 13.0569, lng: 77.632 },
+  { area: "Kengeri", lat: 12.9141, lng: 77.482 },
+  { area: "Nagarbhavi", lat: 12.9591, lng: 77.512 },
+  { area: "Mysore Road", lat: 12.953, lng: 77.53 },
+  { area: "Domlur", lat: 12.9609, lng: 77.6387 },
+  { area: "MG Road", lat: 12.9756, lng: 77.6068 },
+  { area: "Frazer Town", lat: 12.998, lng: 77.614 },
+  { area: "Jakkur", lat: 13.0785, lng: 77.6068 },
+  { area: "Hoodi", lat: 12.991, lng: 77.715 },
+  { area: "Kadubeesanahalli", lat: 12.9352, lng: 77.691 },
+  { area: "Varthur", lat: 12.9405, lng: 77.746 },
+  { area: "Mahadevapura", lat: 12.991, lng: 77.687 },
+  { area: "CV Raman Nagar", lat: 12.985, lng: 77.663 },
+  { area: "Kalyan Nagar", lat: 13.022, lng: 77.64 },
+  { area: "JP Nagar", lat: 12.9077, lng: 77.585 },
+  { area: "Arekere", lat: 12.887, lng: 77.596 },
+  { area: "Uttarahalli", lat: 12.905, lng: 77.55 },
+  { area: "Padmanabhanagar", lat: 12.915, lng: 77.56 },
+  { area: "Nandini Layout", lat: 13.01, lng: 77.535 },
+  { area: "Yeshwanthpur", lat: 13.028, lng: 77.54 },
+  { area: "Dasarahalli", lat: 13.045, lng: 77.512 },
+  { area: "Hoskote Road", lat: 13.01, lng: 77.74 },
+  { area: "Kadugodi", lat: 12.996, lng: 77.758 },
+  { area: "Brookefield", lat: 12.969, lng: 77.715 },
+  { area: "Electronic City Phase 2", lat: 12.838, lng: 77.677 },
+  { area: "Bommasandra", lat: 12.816, lng: 77.69 },
+  { area: "Bannerghatta Road", lat: 12.887, lng: 77.599 },
 ];
+
+const demoVehicles = bengaluruLocations.map((location, i) => ({
+  position: [
+    location.lat + ((i % 3) - 1) * 0.0015,
+    location.lng + ((i % 4) - 1.5) * 0.0015,
+  ],
+  soc: 45 + ((i * 7) % 51),
+  soh: 85 + ((i * 3) % 14),
+  temperature: 29 + ((i * 2) % 10),
+  speed: (i * 13) % 65,
+  odometer: (12000 + i * 137).toLocaleString("en-IN"),
+  route: `R-${String(i + 1).padStart(2, "0")}`,
+  depot: location.area,
+}));
 
 const vehicleFilters = [
   "ALL",
@@ -42,12 +99,24 @@ const statusFilters = [
   "Maintenance",
 ];
 
-function MapRecenter({ center }) {
+// Automatically fit all vehicle markers inside the map
+function MapFitAll({ positions }) {
   const map = useMap();
 
   useEffect(() => {
-    if (center) map.setView(center, 11);
-  }, [center, map]);
+    map.invalidateSize();
+
+    if (!positions.length) return;
+
+    if (positions.length === 1) {
+      map.setView(positions[0], 13);
+    } else {
+      map.fitBounds(positions, {
+        padding: [45, 45],
+        maxZoom: 12,
+      });
+    }
+  }, [map, positions]);
 
   return null;
 }
@@ -101,10 +170,7 @@ function matchesStatus(vehicle, selectedStatus) {
       return status.includes("charg");
 
     case "Idle":
-      return (
-        status.includes("idle") ||
-        status.includes("inactive")
-      );
+      return status.includes("idle") || status.includes("inactive");
 
     case "Maintenance":
       return status.includes("maint");
@@ -129,7 +195,7 @@ function FleetMap({
   const [statusFilter, setStatusFilter] = useState("Vehicles");
 
   const mapVehicles = useMemo(() => {
-    return vehicles.map((v, i) => {
+    return (vehicles || []).map((v, i) => {
       const sample = demoVehicles[i % demoVehicles.length];
 
       return {
@@ -148,7 +214,7 @@ function FleetMap({
   }, [vehicles]);
 
   const filteredMapVehicles = useMemo(() => {
-    const query = mapSearch.toLowerCase().trim();
+    const query = (mapSearch || "").toLowerCase().trim();
 
     return mapVehicles.filter((vehicle) => {
       const typeMatch = matchesVehicleType(vehicle, filter);
@@ -159,6 +225,7 @@ function FleetMap({
         vehicle.model,
         vehicle.driver,
         vehicle.vehicle_type,
+        vehicle.depot,
       ]
         .join(" ")
         .toLowerCase()
@@ -167,6 +234,19 @@ function FleetMap({
       return typeMatch && statusMatch && searchMatch;
     });
   }, [mapVehicles, filter, statusFilter, mapSearch]);
+
+  const markerPositions = useMemo(
+    () =>
+      filteredMapVehicles
+        .map((vehicle) => vehicle.position)
+        .filter(
+          (position) =>
+            Array.isArray(position) &&
+            position.length === 2 &&
+            position.every(Number.isFinite)
+        ),
+    [filteredMapVehicles]
+  );
 
   const selectedMapVehicle =
     filteredMapVehicles.find((v) => v.id === selected?.id) ||
@@ -190,7 +270,9 @@ function FleetMap({
 
     if (value.includes("maint")) return "#b18b64";
     if (value.includes("charg")) return "#6d8981";
-    if (value.includes("idle") || value.includes("inactive")) return "#b18b64";
+    if (value.includes("idle") || value.includes("inactive")) {
+      return "#b18b64";
+    }
 
     return "#82988c";
   };
@@ -267,10 +349,13 @@ function FleetMap({
             zoom={11}
             scrollWheelZoom={true}
             zoomControl={false}
+            style={{
+              height: "100%",
+              minHeight: "580px",
+              width: "100%",
+            }}
           >
-            <MapRecenter
-              center={selectedMapVehicle?.position || [12.9716, 77.5946]}
-            />
+            <MapFitAll positions={markerPositions} />
 
             <TileLayer
               attribution="&copy; OpenStreetMap contributors"
@@ -295,7 +380,9 @@ function FleetMap({
                   click: () => setSelected(v),
                 }}
               >
-                <MapTooltip>{v.vehicle_number}</MapTooltip>
+                <MapTooltip>
+                  {v.vehicle_number} · {v.depot}
+                </MapTooltip>
               </CircleMarker>
             ))}
           </MapContainer>
@@ -353,7 +440,8 @@ function FleetMap({
               <h3>{selectedMapVehicle.vehicle_number}</h3>
 
               <p>
-                <b>{selectedMapVehicle.model}</b> · {selectedMapVehicle.vehicle_type}
+                <b>{selectedMapVehicle.model}</b> ·{" "}
+                {selectedMapVehicle.vehicle_type}
               </p>
 
               <span className="ff-critical-badge">
@@ -362,7 +450,9 @@ function FleetMap({
 
               <div className="ff-soc-label">
                 <small>DEMO STATE OF CHARGE</small>
-                <strong>{selectedMapVehicle.soc}<sup>%</sup></strong>
+                <strong>
+                  {selectedMapVehicle.soc}<sup>%</sup>
+                </strong>
                 <span>Illustrative value only</span>
               </div>
 
@@ -380,14 +470,47 @@ function FleetMap({
               </div>
 
               <div className="ff-vehicle-details">
-                <div><small>DRIVER</small><b>{selectedMapVehicle.driver}</b></div>
-                <div><small>ROUTE</small><b>{selectedMapVehicle.route}</b></div>
-                <div><small>DEMO SOH</small><b>{selectedMapVehicle.soh}%</b></div>
-                <div><small>DEMO PACK TEMP</small><b className="temp">{selectedMapVehicle.temperature}°C</b></div>
-                <div><small>DEMO SPEED</small><b>{selectedMapVehicle.speed} km/h</b></div>
-                <div><small>DEMO ODOMETER</small><b>{selectedMapVehicle.odometer}</b></div>
-                <div><small>DEMO DEPOT</small><b>{selectedMapVehicle.depot}</b></div>
-                <div><small>UPDATED</small><b>Sample data</b></div>
+                <div>
+                  <small>DRIVER</small>
+                  <b>{selectedMapVehicle.driver}</b>
+                </div>
+
+                <div>
+                  <small>ROUTE</small>
+                  <b>{selectedMapVehicle.route}</b>
+                </div>
+
+                <div>
+                  <small>DEMO SOH</small>
+                  <b>{selectedMapVehicle.soh}%</b>
+                </div>
+
+                <div>
+                  <small>DEMO PACK TEMP</small>
+                  <b className="temp">
+                    {selectedMapVehicle.temperature}°C
+                  </b>
+                </div>
+
+                <div>
+                  <small>DEMO SPEED</small>
+                  <b>{selectedMapVehicle.speed} km/h</b>
+                </div>
+
+                <div>
+                  <small>DEMO ODOMETER</small>
+                  <b>{selectedMapVehicle.odometer}</b>
+                </div>
+
+                <div>
+                  <small>DEMO DEPOT</small>
+                  <b>{selectedMapVehicle.depot}</b>
+                </div>
+
+                <div>
+                  <small>UPDATED</small>
+                  <b>Sample data</b>
+                </div>
               </div>
 
               <div className="ff-panel-buttons">
@@ -397,7 +520,9 @@ function FleetMap({
 
                 <button
                   onClick={() =>
-                    alert("Dispatch actions will be connected in a later module.")
+                    alert(
+                      "Dispatch actions will be connected in a later module."
+                    )
                   }
                   type="button"
                 >

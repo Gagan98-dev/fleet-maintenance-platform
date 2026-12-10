@@ -31,12 +31,74 @@ import { useFleetRefresh, useSimulationMonitor } from "./components/useFleetRefr
 
 const API = "/api";
 
-function MapRecenter({ center }) {
+// Illustrative Bengaluru locations for demonstration only.
+// Real backend GPS coordinates are always used when available.
+const BENGALURU_DEMO_LOCATIONS = [
+  { name: "Whitefield", lat: 12.9698, lng: 77.7500 },
+  { name: "Yelahanka", lat: 13.1007, lng: 77.5963 },
+  { name: "Peenya", lat: 13.0329, lng: 77.5273 },
+  { name: "Jayanagar", lat: 12.9250, lng: 77.5838 },
+  { name: "Hebbal", lat: 13.0358, lng: 77.5970 },
+  { name: "Koramangala", lat: 12.9352, lng: 77.6245 },
+  { name: "Electronic City", lat: 12.8452, lng: 77.6602 },
+  { name: "Marathahalli", lat: 12.9591, lng: 77.6974 },
+  { name: "KR Puram", lat: 13.0075, lng: 77.6959 },
+  { name: "Indiranagar", lat: 12.9784, lng: 77.6408 },
+  { name: "Rajajinagar", lat: 12.9916, lng: 77.5550 },
+  { name: "Malleshwaram", lat: 13.0031, lng: 77.5643 },
+  { name: "BTM Layout", lat: 12.9166, lng: 77.6101 },
+  { name: "HSR Layout", lat: 12.9116, lng: 77.6389 },
+  { name: "Banashankari", lat: 12.9255, lng: 77.5468 },
+  { name: "Basavanagudi", lat: 12.9406, lng: 77.5681 },
+  { name: "Vijayanagar", lat: 12.9719, lng: 77.5380 },
+  { name: "Bellandur", lat: 12.9257, lng: 77.6760 },
+  { name: "Sarjapur Road", lat: 12.9116, lng: 77.6833 },
+  { name: "Bommanahalli", lat: 12.9010, lng: 77.6175 },
+  { name: "RT Nagar", lat: 13.0227, lng: 77.5950 },
+  { name: "Sahakara Nagar", lat: 13.0621, lng: 77.5800 },
+  { name: "Hennur", lat: 13.0358, lng: 77.6447 },
+  { name: "Thanisandra", lat: 13.0569, lng: 77.6320 },
+  { name: "Kengeri", lat: 12.9177, lng: 77.4838 },
+  { name: "Nagarbhavi", lat: 12.9591, lng: 77.5122 },
+  { name: "Mysore Road", lat: 12.9507, lng: 77.5350 },
+  { name: "Domlur", lat: 12.9609, lng: 77.6387 },
+  { name: "MG Road", lat: 12.9756, lng: 77.6066 },
+  { name: "Frazer Town", lat: 12.9987, lng: 77.6140 },
+  { name: "Jakkur", lat: 13.0785, lng: 77.6069 },
+  { name: "Hoodi", lat: 12.9912, lng: 77.7150 },
+  { name: "Kadubeesanahalli", lat: 12.9352, lng: 77.6950 },
+  { name: "Varthur", lat: 12.9406, lng: 77.7460 },
+  { name: "Mahadevapura", lat: 12.9913, lng: 77.6870 },
+  { name: "CV Raman Nagar", lat: 12.9850, lng: 77.6630 },
+  { name: "Kalyan Nagar", lat: 13.0235, lng: 77.6430 },
+  { name: "JP Nagar", lat: 12.9077, lng: 77.5850 },
+  { name: "Arekere", lat: 12.8870, lng: 77.5960 },
+  { name: "Uttarahalli", lat: 12.9068, lng: 77.5520 },
+  { name: "Padmanabhanagar", lat: 12.9150, lng: 77.5590 },
+  { name: "Nandini Layout", lat: 13.0100, lng: 77.5360 },
+  { name: "Yeshwanthpur", lat: 13.0280, lng: 77.5400 },
+  { name: "Dasarahalli", lat: 13.0460, lng: 77.5120 },
+  { name: "Hoskote Road", lat: 13.0700, lng: 77.7800 },
+  { name: "Kadugodi", lat: 12.9950, lng: 77.7580 },
+  { name: "Brookefield", lat: 12.9660, lng: 77.7170 },
+  { name: "Electronic City Phase 2", lat: 12.8390, lng: 77.6770 },
+  { name: "Bommasandra", lat: 12.8160, lng: 77.6900 },
+  { name: "Bannerghatta Road", lat: 12.8950, lng: 77.6010 },
+];
+
+function MapRecenter({ center, positions }) {
   const map = useMap();
 
   useEffect(() => {
-    if (center) map.setView(center, 11);
-  }, [center, map]);
+    if (positions?.length > 1) {
+      map.fitBounds(positions, {
+        padding: [35, 35],
+        maxZoom: 12,
+      });
+    } else if (center) {
+      map.setView(center, 12);
+    }
+  }, [center, positions, map]);
 
   return null;
 }
@@ -93,6 +155,7 @@ function App() {
 
   async function loadData() {
     if (!loggedIn || authUser?.must_change_password) return;
+
     try {
       const [v, d, m, batteryResponse] = await Promise.all([
         fetch(`${API}/vehicles`).then(r => {
@@ -113,7 +176,10 @@ function App() {
       setVehicles(Array.isArray(v) ? v : Array.isArray(v.value) ? v.value : []);
       setDrivers(Array.isArray(d) ? d : Array.isArray(d.value) ? d.value : []);
       setMaintenance(Array.isArray(m) ? m : Array.isArray(m.value) ? m.value : []);
-      if (batteryResponse?.ok) setBatteryOverview(await batteryResponse.json());
+
+      if (batteryResponse?.ok) {
+        setBatteryOverview(await batteryResponse.json());
+      }
 
       setApiStatus("connected");
       setLastUpdated(new Date());
@@ -140,6 +206,7 @@ function App() {
       setAuthUser(null);
       setPage("dashboard");
     };
+
     window.addEventListener("fastfleet:session-expired", expireSession);
     return () => window.removeEventListener("fastfleet:session-expired", expireSession);
   }, []);
@@ -147,9 +214,11 @@ function App() {
   const activeCount = vehicles.filter(
     v => (v.status || "").toLowerCase() === "active"
   ).length;
+
   const chargingCount = vehicles.filter(
     v => (v.status || "").toLowerCase() === "charging"
   ).length;
+
   const idleCount = vehicles.filter(
     v => (v.status || "").toLowerCase() === "idle"
   ).length;
@@ -168,19 +237,44 @@ function App() {
         .map((item) => [item.vehicle_id, item])
     );
 
-    return vehicles.map((vehicle) => {
+    return vehicles.map((vehicle, index) => {
       const rawLatitude = vehicle.latitude ?? vehicle.lat;
       const rawLongitude = vehicle.longitude ?? vehicle.lng;
-      const hasCoordinates = rawLatitude !== null && rawLatitude !== undefined &&
-        rawLongitude !== null && rawLongitude !== undefined;
+
+      const latitude = Number(rawLatitude);
+      const longitude = Number(rawLongitude);
+
+      const hasValidCoordinates =
+        rawLatitude !== null &&
+        rawLatitude !== undefined &&
+        String(rawLatitude).trim() !== "" &&
+        rawLongitude !== null &&
+        rawLongitude !== undefined &&
+        String(rawLongitude).trim() !== "" &&
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        latitude >= -90 &&
+        latitude <= 90 &&
+        longitude >= -180 &&
+        longitude <= 180;
+
+      const demoLocation =
+        BENGALURU_DEMO_LOCATIONS[index % BENGALURU_DEMO_LOCATIONS.length];
+
       const telemetry = batteryByVehicle.get(vehicle.id);
 
       return {
         ...vehicle,
-        position: hasCoordinates && Number.isFinite(Number(rawLatitude)) && Number.isFinite(Number(rawLongitude))
-          ? [Number(rawLatitude), Number(rawLongitude)]
-          : null,
+
+        position: hasValidCoordinates
+          ? [latitude, longitude]
+          : [demoLocation.lat, demoLocation.lng],
+
+        isDemoLocation: !hasValidCoordinates,
+        demoLocation: hasValidCoordinates ? null : demoLocation.name,
+
         latestTelemetry: telemetry?.data_available ? telemetry : null,
+
         driver: typeof vehicle.driver === "object"
           ? vehicle.driver?.name || "Unassigned"
           : vehicle.driver || "Unassigned",
@@ -204,7 +298,7 @@ function App() {
       const query = mapSearch.toLowerCase();
 
       const searchMatch =
-        `${v.vehicle_number} ${v.model} ${v.driver}`
+        `${v.vehicle_number} ${v.model} ${v.driver} ${v.demoLocation || ""}`
           .toLowerCase()
           .includes(query);
 
@@ -216,6 +310,11 @@ function App() {
     filteredMapVehicles.find(v => v.id === selected?.id) ||
     filteredMapVehicles[0] ||
     null;
+
+  const mapPositions = useMemo(
+    () => filteredMapVehicles.map(v => v.position).filter(Boolean),
+    [filteredMapVehicles]
+  );
 
   const visibleVehicles = vehicles.filter(v =>
     `${v.vehicle_number || ""} ${v.model || ""} ${v.driver || ""}`
@@ -237,6 +336,7 @@ function App() {
           type: "Maintenance",
         }]
       : []),
+
     ...(apiStatus === "offline"
       ? [{
           title: "Backend connection unavailable",
@@ -244,6 +344,7 @@ function App() {
           type: "System",
         }]
       : []),
+
     {
       title: "Fleet records",
       detail: `${vehicles.length} registered vehicles are currently available.`,
@@ -284,6 +385,7 @@ function App() {
   }
 
   if (!loggedIn) return <LoginScreen onLogin={acceptLogin} />;
+
   if (authUser?.must_change_password) {
     return <PasswordChangeScreen user={authUser} onChanged={setAuthUser} />;
   }
@@ -334,7 +436,15 @@ function App() {
 
         <div className="ff-sidebar-bottom">
           {authUser?.role === "Admin" && (
-            <button type="button" className="ff-nav-item ff-admin-link" aria-current={page === "admin" ? "page" : undefined} onClick={() => { setPage("admin"); setMobileMenu(false); }}>
+            <button
+              type="button"
+              className="ff-nav-item ff-admin-link"
+              aria-current={page === "admin" ? "page" : undefined}
+              onClick={() => {
+                setPage("admin");
+                setMobileMenu(false);
+              }}
+            >
               <ShieldCheck size={17} />
               Admin panel
             </button>
@@ -357,11 +467,12 @@ function App() {
 
           <div className="ff-top-title">
             <strong>{pageTitle}</strong>
-            <span>{page === "admin" ? "Administration" : "Fleet operations"} / {pageTitle}</span>
+            <span>
+              {page === "admin" ? "Administration" : "Fleet operations"} / {pageTitle}
+            </span>
           </div>
 
           <div className="ff-top-actions">
-
             {/* Logistics workspace selector */}
             <div style={{ position: "relative" }}>
               <button
@@ -369,7 +480,6 @@ function App() {
                 onClick={() => {
                   setCompanyOpen(!companyOpen);
                   setNotificationsOpen(false);
-
                 }}
                 style={{ cursor: "pointer" }}
               >
@@ -380,7 +490,11 @@ function App() {
 
               {companyOpen && (
                 <div style={dropdownStyle}>
-                  <strong style={{ display: "block", padding: "7px", color: "#542638" }}>
+                  <strong style={{
+                    display: "block",
+                    padding: "7px",
+                    color: "#542638",
+                  }}>
                     Select workspace
                   </strong>
 
@@ -403,7 +517,11 @@ function App() {
                     </button>
                   ))}
 
-                  <small style={{ display: "block", padding: "8px", color: "#83776b" }}>
+                  <small style={{
+                    display: "block",
+                    padding: "8px",
+                    color: "#83776b",
+                  }}>
                     Demonstration workspace selection.
                   </small>
                 </div>
@@ -424,7 +542,11 @@ function App() {
               className="ff-assistant-launch"
               aria-label={"Sign out " + (authUser?.full_name || "user")}
               onClick={() => void handleLogout()}
-              style={{ background: "transparent", color: "#542638", border: "1px solid #d8cfc1" }}
+              style={{
+                background: "transparent",
+                color: "#542638",
+                border: "1px solid #d8cfc1",
+              }}
             >
               <LogOut size={16} />
               <span>Sign out</span>
@@ -450,7 +572,6 @@ function App() {
                 onClick={() => {
                   setNotificationsOpen(!notificationsOpen);
                   setCompanyOpen(false);
-
                 }}
               >
                 <Bell size={18} />
@@ -459,15 +580,22 @@ function App() {
 
               {notificationsOpen && (
                 <div style={{ ...dropdownStyle, width: "300px" }}>
-                  <strong style={{ display: "block", padding: "8px", color: "#542638" }}>
+                  <strong style={{
+                    display: "block",
+                    padding: "8px",
+                    color: "#542638",
+                  }}>
                     Notifications
                   </strong>
 
                   {notifications.map((n, i) => (
-                    <div key={i} style={{
-                      padding: "12px 8px",
-                      borderTop: "1px solid #e8dfd3",
-                    }}>
+                    <div
+                      key={i}
+                      style={{
+                        padding: "12px 8px",
+                        borderTop: "1px solid #e8dfd3",
+                      }}
+                    >
                       <b style={{ fontSize: "13px" }}>{n.title}</b>
                       <p style={{
                         margin: "5px 0",
@@ -481,24 +609,31 @@ function App() {
                     </div>
                   ))}
 
-                  <small style={{ display: "block", padding: "8px", color: "#83776b" }}>
+                  <small style={{
+                    display: "block",
+                    padding: "8px",
+                    color: "#83776b",
+                  }}>
                     Notifications are based on available backend records.
                   </small>
                 </div>
               )}
             </div>
-
           </div>
         </header>
 
         <FleetAssistant
           open={assistantOpen}
           onClose={() => setAssistantOpen(false)}
-          onOpenMaintenance={() => { setPage("maintenance"); setAssistantOpen(false); }}
+          onOpenMaintenance={() => {
+            setPage("maintenance");
+            setAssistantOpen(false);
+          }}
         />
 
         {page === "admin" ? (
           <AdminPanel authUser={authUser} />
+
         ) : page === "dashboard" ? (
           <section className="ff-dashboard">
             <div className="ff-section-heading">
@@ -523,7 +658,11 @@ function App() {
                   <div className="ff-big-number">{activeCount}</div>
                   <div className="ff-operational-copy">
                     <h2>Operational <em>EVs</em></h2>
-                    <p>{vehicles.length ? Math.round(activeCount / vehicles.length * 100) : 0}% of registered vehicles active</p>
+                    <p>
+                      {vehicles.length
+                        ? Math.round(activeCount / vehicles.length * 100)
+                        : 0}% of registered vehicles active
+                    </p>
                     <small>Based on backend vehicle status</small>
                   </div>
                   <div className="ff-total">
@@ -537,14 +676,22 @@ function App() {
                   {vehicles.map(v => (
                     <span
                       key={v.id}
-                      className={(v.status || "").toLowerCase() === "active" ? "operational" : "maintenance"}
+                      className={(v.status || "").toLowerCase() === "active"
+                        ? "operational"
+                        : "maintenance"}
                     />
                   ))}
                 </div>
 
                 <div className="ff-legend">
-                  <span><i style={{ background: "#542638" }} /> Operational <b>{activeCount}</b></span>
-                  <span><i style={{ background: "#b18b64" }} /> Pending maintenance <b>{pendingCount}</b></span>
+                  <span>
+                    <i style={{ background: "#542638" }} />
+                    Operational <b>{activeCount}</b>
+                  </span>
+                  <span>
+                    <i style={{ background: "#b18b64" }} />
+                    Pending maintenance <b>{pendingCount}</b>
+                  </span>
                 </div>
 
                 <p className="ff-square-note">
@@ -552,9 +699,21 @@ function App() {
                 </p>
 
                 <div className="ff-mini-stats">
-                  <div><small>CHARGING</small><strong>{chargingCount}</strong><span>Vehicle status records</span></div>
-                  <div><small>IDLE</small><strong>{idleCount}</strong><span>Vehicle status records</span></div>
-                  <div><small>MAINTENANCE</small><strong>{pendingCount}</strong><span>Pending records</span></div>
+                  <div>
+                    <small>CHARGING</small>
+                    <strong>{chargingCount}</strong>
+                    <span>Vehicle status records</span>
+                  </div>
+                  <div>
+                    <small>IDLE</small>
+                    <strong>{idleCount}</strong>
+                    <span>Vehicle status records</span>
+                  </div>
+                  <div>
+                    <small>MAINTENANCE</small>
+                    <strong>{pendingCount}</strong>
+                    <span>Pending records</span>
+                  </div>
                 </div>
               </section>
 
@@ -580,7 +739,12 @@ function App() {
                 <div className="ff-table-wrap">
                   <table>
                     <thead>
-                      <tr><th>VEHICLE</th><th>MODEL</th><th>DRIVER</th><th>STATUS</th></tr>
+                      <tr>
+                        <th>VEHICLE</th>
+                        <th>MODEL</th>
+                        <th>DRIVER</th>
+                        <th>STATUS</th>
+                      </tr>
                     </thead>
                     <tbody>
                       {visibleVehicles.slice(0, 5).map(v => (
@@ -588,13 +752,20 @@ function App() {
                           <td><b>{v.vehicle_number}</b></td>
                           <td>{v.model}</td>
                           <td>{v.driver || "Unassigned"}</td>
-                          <td><span className="ff-status">{v.status || "Active"}</span></td>
+                          <td>
+                            <span className="ff-status">{v.status || "Active"}</span>
+                          </td>
                         </tr>
                       ))}
+
                       {visibleVehicles.length === 0 && (
-                        <tr><td colSpan="4" className="ff-empty">
-                          {vehicles.length ? "No matching vehicles." : "No vehicle records returned by the backend yet."}
-                        </td></tr>
+                        <tr>
+                          <td colSpan="4" className="ff-empty">
+                            {vehicles.length
+                              ? "No matching vehicles."
+                              : "No vehicle records returned by the backend yet."}
+                          </td>
+                        </tr>
                       )}
                     </tbody>
                   </table>
@@ -622,7 +793,9 @@ function App() {
                   </div>
                 ))}
 
-                {!maintenance.length && <div className="ff-empty-maint">No maintenance records yet.</div>}
+                {!maintenance.length && (
+                  <div className="ff-empty-maint">No maintenance records yet.</div>
+                )}
 
                 <div className="ff-cost-line">
                   <span>Total recorded maintenance cost</span>
@@ -638,7 +811,9 @@ function App() {
                 : apiStatus === "loading"
                   ? "Connecting to FastAPI..."
                   : "Backend unavailable"}
-              <button onClick={loadData}><RefreshCw size={13} /> Refresh data</button>
+              <button onClick={loadData}>
+                <RefreshCw size={13} /> Refresh data
+              </button>
             </div>
           </section>
 
@@ -647,14 +822,25 @@ function App() {
             <div className="ff-map-heading">
               <div>
                 <small>02</small>
-                <p>Vehicle records and any stored coordinates. Live GPS is not connected.</p>
+                <p>
+                  Illustrative Bengaluru locations assigned to fleet records.
+                  Real GPS coordinates are used when available.
+                </p>
               </div>
-              <div className="ff-demo-pill">DATABASE RECORDS</div>
+              <div className="ff-demo-pill">DEMO LOCATIONS</div>
             </div>
 
             <div className="ff-map-toolbar">
               <div className="ff-filter-list">
-                {["ALL", "TWO-WHEELERS", "THREE-WHEELERS", "CARS", "VANS", "BUSES", "TRUCKS"].map(f => (
+                {[
+                  "ALL",
+                  "TWO-WHEELERS",
+                  "THREE-WHEELERS",
+                  "CARS",
+                  "VANS",
+                  "BUSES",
+                  "TRUCKS",
+                ].map(f => (
                   <button
                     key={f}
                     className={filter === f ? "active" : ""}
@@ -668,7 +854,9 @@ function App() {
                 ))}
               </div>
 
-              <span>{filteredMapVehicles.length} OF {mapVehicles.length} VEHICLES FILTERED</span>
+              <span>
+                {filteredMapVehicles.length} OF {mapVehicles.length} VEHICLES FILTERED
+              </span>
 
               <label className="ff-map-search">
                 <Search size={15} />
@@ -688,7 +876,10 @@ function App() {
                   scrollWheelZoom={true}
                   zoomControl={false}
                 >
-                  <MapRecenter center={selectedMapVehicle?.position || [12.9716, 77.5946]} />
+                  <MapRecenter
+                    center={selectedMapVehicle?.position || [12.9716, 77.5946]}
+                    positions={mapPositions}
+                  />
 
                   <TileLayer
                     attribution="&copy; OpenStreetMap contributors"
@@ -701,32 +892,65 @@ function App() {
                       center={v.position}
                       radius={selectedMapVehicle?.id === v.id ? 9 : 6}
                       pathOptions={{
-                        color: selectedMapVehicle?.id === v.id ? "#542638" : "#f8f4eb",
+                        color: selectedMapVehicle?.id === v.id
+                          ? "#542638"
+                          : "#f8f4eb",
                         weight: selectedMapVehicle?.id === v.id ? 3 : 2,
-                        fillColor: (v.status || "").toLowerCase().includes("maint") ? "#b18b64" : "#82988c",
+                        fillColor: (v.status || "").toLowerCase().includes("maint")
+                          ? "#b18b64"
+                          : "#82988c",
                         fillOpacity: 1,
                       }}
-                      eventHandlers={{ click: () => setSelected(v) }}
+                      eventHandlers={{
+                        click: () => setSelected(v),
+                      }}
                     >
-                      <MapTooltip>{v.vehicle_number}</MapTooltip>
+                      <MapTooltip>
+                        <strong>{v.vehicle_number}</strong>
+                        <br />
+                        {v.isDemoLocation
+                          ? `${v.demoLocation} · Demo location`
+                          : "Stored GPS coordinates"}
+                      </MapTooltip>
                     </CircleMarker>
                   ))}
                 </MapContainer>
 
-                {filteredMapVehicles.length > 0 && !filteredMapVehicles.some((vehicle) => vehicle.position) && (
-                  <div className="ff-map-empty-overlay">
-                    No fleet GPS coordinates are stored. Vehicle locations are unavailable.
-                  </div>
-                )}
-
                 <div className="ff-map-controls">
-                  <button onClick={() => document.querySelector(".leaflet-control-zoom-in")?.click()}><Plus size={17} /></button>
-                  <button onClick={() => document.querySelector(".leaflet-control-zoom-out")?.click()}><Minus size={17} /></button>
-                  <button onClick={() => setSelected(filteredMapVehicles[0] || null)}><Crosshair size={16} /></button>
+                  <button
+                    onClick={() =>
+                      document.querySelector(".leaflet-control-zoom-in")?.click()
+                    }
+                    aria-label="Zoom in"
+                  >
+                    <Plus size={17} />
+                  </button>
+                  <button
+                    onClick={() =>
+                      document.querySelector(".leaflet-control-zoom-out")?.click()
+                    }
+                    aria-label="Zoom out"
+                  >
+                    <Minus size={17} />
+                  </button>
+                  <button
+                    onClick={() => {
+                      setSelected(filteredMapVehicles[0] || null);
+                    }}
+                    aria-label="Show all fleet locations"
+                  >
+                    <Crosshair size={16} />
+                  </button>
                 </div>
 
                 <div className="ff-map-legend">
-                  {["Stored GPS locations", "Operational", "Charging", "Idle", "Maintenance"].map(l => (
+                  {[
+                    "Bengaluru demo locations",
+                    "Operational",
+                    "Charging",
+                    "Idle",
+                    "Maintenance",
+                  ].map(l => (
                     <span key={l} className="legend-status">{l}</span>
                   ))}
                 </div>
@@ -737,38 +961,124 @@ function App() {
                   <>
                     <small>SELECTED BACKEND VEHICLE</small>
                     <h3>{selectedMapVehicle.vehicle_number}</h3>
-                    <p><b>{selectedMapVehicle.model}</b> · {selectedMapVehicle.vehicle_type}</p>
-                    <span className="ff-critical-badge"><i /> {selectedMapVehicle.status}</span>
+                    <p>
+                      <b>{selectedMapVehicle.model}</b>
+                      {" · "}
+                      {selectedMapVehicle.vehicle_type}
+                    </p>
+
+                    <span className="ff-critical-badge">
+                      <i /> {selectedMapVehicle.status}
+                    </span>
 
                     <div className="ff-soc-label">
                       <small>LAST STORED STATE OF CHARGE</small>
-                      <strong>{selectedMapVehicle.latestTelemetry ? Number(selectedMapVehicle.latestTelemetry.soc).toFixed(1) : "?"}<sup>{selectedMapVehicle.latestTelemetry ? "%" : ""}</sup></strong>
-                      <span>{selectedMapVehicle.latestTelemetry?.source || "No battery reading stored"}</span>
+                      <strong>
+                        {selectedMapVehicle.latestTelemetry
+                          ? Number(selectedMapVehicle.latestTelemetry.soc).toFixed(1)
+                          : "?"}
+                        <sup>
+                          {selectedMapVehicle.latestTelemetry ? "%" : ""}
+                        </sup>
+                      </strong>
+                      <span>
+                        {selectedMapVehicle.latestTelemetry?.source ||
+                          "No battery reading stored"}
+                      </span>
                     </div>
 
                     <div className="ff-vehicle-details">
-                      <div><small>DRIVER</small><b>{selectedMapVehicle.driver}</b></div>
-                      <div><small>STATUS</small><b>{selectedMapVehicle.status || "Unknown"}</b></div>
-                      <div><small>STATE OF HEALTH</small><b>{selectedMapVehicle.latestTelemetry ? Number(selectedMapVehicle.latestTelemetry.soh).toFixed(1) + "%" : "Unavailable"}</b></div>
-                      <div><small>PACK TEMPERATURE</small><b>{selectedMapVehicle.latestTelemetry ? Number(selectedMapVehicle.latestTelemetry.temperature).toFixed(1) + "\u00b0C" : "Unavailable"}</b></div>
-                      <div><small>VOLTAGE</small><b>{selectedMapVehicle.latestTelemetry ? Number(selectedMapVehicle.latestTelemetry.voltage).toFixed(1) + " V" : "Unavailable"}</b></div>
-                      <div><small>READING RECORDED</small><b>{selectedMapVehicle.latestTelemetry?.recorded_at ? new Date(selectedMapVehicle.latestTelemetry.recorded_at).toLocaleString("en-IN") : "No reading"}</b></div>
-                      <div><small>TELEMETRY FRESHNESS</small><b>{selectedMapVehicle.latestTelemetry?.freshness === "fresh" ? "Fresh" : selectedMapVehicle.latestTelemetry?.freshness === "stale" ? "Stale" : "Unknown"}</b></div>
-                      <div><small>LOCATION</small><b>{selectedMapVehicle.position ? "Coordinates stored" : "Unavailable"}</b></div>
+                      <div>
+                        <small>DRIVER</small>
+                        <b>{selectedMapVehicle.driver}</b>
+                      </div>
+
+                      <div>
+                        <small>STATUS</small>
+                        <b>{selectedMapVehicle.status || "Unknown"}</b>
+                      </div>
+
+                      <div>
+                        <small>STATE OF HEALTH</small>
+                        <b>
+                          {selectedMapVehicle.latestTelemetry
+                            ? Number(selectedMapVehicle.latestTelemetry.soh).toFixed(1) + "%"
+                            : "Unavailable"}
+                        </b>
+                      </div>
+
+                      <div>
+                        <small>PACK TEMPERATURE</small>
+                        <b>
+                          {selectedMapVehicle.latestTelemetry
+                            ? Number(selectedMapVehicle.latestTelemetry.temperature).toFixed(1) + "\u00b0C"
+                            : "Unavailable"}
+                        </b>
+                      </div>
+
+                      <div>
+                        <small>VOLTAGE</small>
+                        <b>
+                          {selectedMapVehicle.latestTelemetry
+                            ? Number(selectedMapVehicle.latestTelemetry.voltage).toFixed(1) + " V"
+                            : "Unavailable"}
+                        </b>
+                      </div>
+
+                      <div>
+                        <small>READING RECORDED</small>
+                        <b>
+                          {selectedMapVehicle.latestTelemetry?.recorded_at
+                            ? new Date(
+                                selectedMapVehicle.latestTelemetry.recorded_at
+                              ).toLocaleString("en-IN")
+                            : "No reading"}
+                        </b>
+                      </div>
+
+                      <div>
+                        <small>TELEMETRY FRESHNESS</small>
+                        <b>
+                          {selectedMapVehicle.latestTelemetry?.freshness === "fresh"
+                            ? "Fresh"
+                            : selectedMapVehicle.latestTelemetry?.freshness === "stale"
+                              ? "Stale"
+                              : "Unknown"}
+                        </b>
+                      </div>
+
+                      <div>
+                        <small>LOCATION</small>
+                        <b>
+                          {selectedMapVehicle.isDemoLocation
+                            ? `${selectedMapVehicle.demoLocation} (Demo)`
+                            : "Stored GPS coordinates"}
+                        </b>
+                      </div>
                     </div>
 
                     <div className="ff-panel-buttons">
-                      <button onClick={() => setPage("dashboard")}>Dashboard</button>
-                      <button onClick={() => setPage("maintenance")}>Review maintenance</button>
+                      <button onClick={() => setPage("dashboard")}>
+                        Dashboard
+                      </button>
+                      <button onClick={() => setPage("maintenance")}>
+                        Review maintenance
+                      </button>
                     </div>
 
                     <p className="ff-map-note">
-                      Vehicle identity and status come from backend records. Battery values appear only when a reading is stored; simulated readings remain labeled as demonstrations. GPS hardware is not connected.
+                      Vehicle identity, status and available battery readings
+                      come from backend records. Locations marked Demo are
+                      illustrative Bengaluru positions assigned for fleet
+                      visualisation; they are not live GPS readings. GPS
+                      hardware is not connected.
                     </p>
                   </>
                 ) : (
                   <div className="ff-empty">
-                    {mapVehicles.length === 0 ? "No vehicles are registered in the backend yet." : "No vehicles match this filter or search."}
+                    {mapVehicles.length === 0
+                      ? "No vehicles are registered in the backend yet."
+                      : "No vehicles match this filter or search."}
                   </div>
                 )}
               </aside>
@@ -777,16 +1087,22 @@ function App() {
 
         ) : page === "battery" ? (
           <BatteryIntelligence />
+
         ) : page === "charging" ? (
           <ChargingOperations />
+
         ) : page === "energy" ? (
           <EnergyPerformance />
+
         ) : page === "maintenance" ? (
           <MaintenanceRisk />
+
         ) : page === "utilisation" ? (
           <FleetUtilisation />
+
         ) : page === "operations" ? (
           <RecentOperations />
+
         ) : (
           <MaintenanceRisk />
         )}

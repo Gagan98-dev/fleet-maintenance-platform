@@ -1173,7 +1173,7 @@ async def authenticate_and_authorize(request: Request, call_next):
     path = request.url.path
     method = request.method.upper()
 
-    if method == "OPTIONS" or path in AUTH_PUBLIC_PATHS:
+    if method == "OPTIONS" or path in AUTH_PUBLIC_PATHS or path in {"/docs", "/redoc", "/openapi.json"}:
         return await call_next(request)
     if not path.startswith("/api/") and path not in {"/docs", "/redoc", "/openapi.json"}:
         return await call_next(request)
