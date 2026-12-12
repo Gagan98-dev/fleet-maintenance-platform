@@ -1308,3 +1308,224 @@ td {
     min-width: 520px;
   }
 }
+/* FINAL BATTERY INTELLIGENCE GRAPH FIX */
+
+.battery-page .battery-grid,
+.battery-page .battery-bottom {
+  min-width: 0;
+  align-items: stretch;
+}
+
+.battery-page .fleet-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* SOC vs SOH chart */
+
+.battery-page .scatter-chart {
+  position: relative;
+  width: auto;
+  height: 190px;
+  min-height: 190px;
+  margin: 15px 10px 25px;
+  overflow: hidden;
+}
+
+/* Health distribution chart */
+
+.battery-page .health-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 10px;
+  height: 145px;
+  margin: 20px 0 10px;
+}
+
+.battery-page .health-bars > div {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.battery-page .health-bars > div > div {
+  width: 100%;
+  max-width: 38px;
+  background: #77958c;
+  border-radius: 4px 4px 0 0;
+}
+
+.battery-page .health-bars small {
+  font-size: 10px;
+  white-space: nowrap;
+  text-align: center;
+}
+
+/* Responsive charts */
+
+@media (max-width: 1000px) {
+  .battery-page .battery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .battery-page .battery-bottom {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .battery-page .battery-grid,
+  .battery-page .battery-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .battery-page .health-bars {
+    gap: 5px;
+  }
+}
+
+/* =========================================
+   SOC vs SOH GRAPH - FINAL AXIS FIX
+========================================= */
+
+.battery-page .scatter-chart-wrapper {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 4px 0;
+  margin-bottom: 20px;
+}
+
+.battery-page .scatter-y-axis-title {
+  color: #542638;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.battery-page .scatter-chart-content {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.battery-page .scatter-y-ticks {
+  height: 190px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 3px 0 0;
+}
+
+.battery-page .scatter-y-ticks span,
+.battery-page .scatter-x-axis span {
+  color: #81776d;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.battery-page .scatter-plot {
+  height: 190px;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+  border-left: 1px solid #8e8172;
+  border-bottom: 1px solid #8e8172;
+  background: #fdfbf6;
+}
+
+.battery-page .scatter-grid-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: #e4dbce;
+  pointer-events: none;
+}
+
+.battery-page .scatter-grid-vertical {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #e4dbce;
+  pointer-events: none;
+}
+
+.battery-page .scatter-point {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #77958c;
+  border: 2px solid #542638;
+  transform: translate(-50%, 50%);
+  z-index: 2;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.battery-page .scatter-point:hover {
+  background: #b18b64;
+  transform: translate(-50%, 50%) scale(1.4);
+  z-index: 5;
+}
+
+.battery-page .scatter-x-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-left: 40px;
+  padding-top: 9px;
+}
+
+.battery-page .scatter-x-axis-title {
+  text-align: center;
+  color: #542638;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  margin: 12px 0 8px 40px;
+}
+
+.battery-page .scatter-chart-note {
+  color: #81776d;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  margin: 12px 0 0;
+}
+
+@media (max-width: 650px) {
+  .battery-page .scatter-chart-content {
+    grid-template-columns: 27px minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .battery-page .scatter-plot,
+  .battery-page .scatter-y-ticks {
+    height: 170px;
+  }
+
+  .battery-page .scatter-y-ticks span,
+  .battery-page .scatter-x-axis span {
+    font-size: 10px;
+  }
+
+  .battery-page .scatter-x-axis {
+    margin-left: 32px;
+  }
+
+  .battery-page .scatter-x-axis-title {
+    margin-left: 32px;
+    font-size: 10px;
+  }
+}

@@ -2180,3 +2180,67 @@ button {
     display: none;
   }
 }
+/* FINAL FIX - Fleet Overview responsive layout */
+
+.ff-command-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ff-operational-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.ff-big-number {
+  flex: 0 0 auto;
+  font-size: clamp(80px, 9vw, 125px);
+  letter-spacing: -4px;
+}
+
+.ff-operational-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ff-operational-copy h2 {
+  white-space: normal;
+  font-size: clamp(23px, 2.7vw, 36px);
+}
+
+.ff-total {
+  flex: 0 0 125px;
+  width: 125px;
+  min-width: 0;
+  padding-left: 12px;
+  overflow: hidden;
+  text-align: right;
+}
+
+.ff-total strong {
+  font-size: 48px;
+}
+
+/* Give Total Fleet its own row when space is limited */
+@media (max-width: 1200px) and (min-width: 761px) {
+  .ff-operational-row {
+    flex-wrap: wrap;
+  }
+
+  .ff-total {
+    flex: 1 1 100%;
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid #d8cfc1;
+    padding: 12px 0 0;
+    text-align: left;
+  }
+}
+@media (min-width: 761px) {
+  .ff-total {
+    transform: translateX(-18px);
+  }
+}

@@ -1,4 +1,4 @@
-
+﻿
 import { useEffect, useMemo, useState } from "react";
 import {
   RefreshCw,
@@ -114,7 +114,9 @@ function BatteryIntelligence() {
 
         const anomalyResult = await anomalyResponse.json();
 
-        setAnomalyData(getArray(anomalyResult?.analyses || anomalyResult?.predictions));
+        setAnomalyData(
+          getArray(anomalyResult?.analyses || anomalyResult?.predictions)
+        );
         setAnomalyModelInfo(anomalyResult.model_info || null);
         setAnomalyError("");
       } catch (err) {
@@ -279,7 +281,7 @@ function BatteryIntelligence() {
   };
 
   return (
-    <div className="fleet-page">
+    <div className="fleet-page battery-page">
       <div className="page-heading">
         <span>03</span>
         <div className="page-heading-copy">
@@ -369,7 +371,11 @@ function BatteryIntelligence() {
                 {vehicles.map((vehicle) => (
                   <button
                     key={vehicle.id}
-                    className={selectedVehicle.id === vehicle.id ? "ff-battery-vehicle-selected" : ""}
+                    className={
+                      selectedVehicle.id === vehicle.id
+                        ? "ff-battery-vehicle-selected"
+                        : ""
+                    }
                     onClick={() => setSelectedId(vehicle.id)}
                     style={{
                       padding: "8px 10px",
@@ -469,34 +475,87 @@ function BatteryIntelligence() {
           )}
         </section>
 
+        {/* SOC VS SOH GRAPH AND BATTERY HEALTH DISTRIBUTION */}
         <section className="fleet-card health-card">
           <h4>SOC VS SOH, REGISTERED VEHICLES</h4>
 
-          {readings.length ? (
-            <div
-              className="scatter-chart"
-              style={{ position: "relative", minHeight: "180px" }}
-            >
-              {readings.map((reading, index) => (
-                <div
-                  key={`${reading.vehicle_number}-${index}`}
-                  title={`${reading.vehicle_number}: SOC ${reading.soc ?? "—"}%, SOH ${reading.soh ?? "—"}%`}
-                  style={{
-                    position: "absolute",
-                    left: `${Math.max(5, Math.min(90, Number(reading.soc) || 5))}%`,
-                    bottom: `${Math.max(5, Math.min(85, Number(reading.soh) || 5))}%`,
-                    width: "10px",
-                    height: "10px",
-                    borderRadius: "50%",
-                    background: "#77958c",
-                    border: "2px solid #542638",
-                  }}
-                />
-              ))}
+          {readings.some(
+            (reading) =>
+              Number.isFinite(Number(reading.soc)) &&
+              Number.isFinite(Number(reading.soh))
+          ) ? (
+            <div className="scatter-chart-wrapper">
+              <div className="scatter-y-axis-title">SOH (%)</div>
+
+              <div className="scatter-chart-content">
+                <div className="scatter-y-ticks">
+                  {[100, 80, 60, 40, 20, 0].map((value) => (
+                    <span key={value}>{value}</span>
+                  ))}
+                </div>
+
+                <div className="scatter-plot">
+                  {[0, 20, 40, 60, 80, 100].map((value) => (
+                    <div
+                      key={`grid-${value}`}
+                      className="scatter-grid-line"
+                      style={{ bottom: `${value}%` }}
+                    />
+                  ))}
+
+                  {[0, 20, 40, 60, 80, 100].map((value) => (
+                    <div
+                      key={`vertical-${value}`}
+                      className="scatter-grid-vertical"
+                      style={{ left: `${value}%` }}
+                    />
+                  ))}
+
+                  {readings.map((reading, index) => {
+                    const soc = Number(reading.soc);
+                    const soh = Number(reading.soh);
+
+                    if (
+                      !Number.isFinite(soc) ||
+                      !Number.isFinite(soh)
+                    ) {
+                      return null;
+                    }
+
+                    return (
+                      <div
+                        key={`${reading.vehicle_number}-${index}`}
+                        className="scatter-point"
+                        title={`${reading.vehicle_number} | SOC: ${soc}% | SOH: ${soh}%`}
+                        style={{
+                          left: `${Math.max(0, Math.min(100, soc))}%`,
+                          bottom: `${Math.max(0, Math.min(100, soh))}%`,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="scatter-x-axis">
+                {[0, 20, 40, 60, 80, 100].map((value) => (
+                  <span key={value}>{value}</span>
+                ))}
+              </div>
+
+              <div className="scatter-x-axis-title">
+                STATE OF CHARGE (SOC %)
+              </div>
+
+              <p className="scatter-chart-note">
+                Each point represents one registered vehicle. Hover over a
+                point to view its vehicle number, SOC and SOH.
+              </p>
             </div>
           ) : (
             <p className="ff-empty">
-              No telemetry readings available for this chart.
+              No valid SOC and SOH telemetry readings are available for this
+              chart.
             </p>
           )}
 

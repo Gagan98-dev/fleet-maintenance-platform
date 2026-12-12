@@ -61,7 +61,6 @@ def main():
             print("Fleet already has at least 50 vehicles.")
             return
 
-        # Create demo drivers, including required database license numbers.
         drivers = db.query(Driver).order_by(Driver.id).all()
 
         for i in range(1, needed + 1):
@@ -74,16 +73,13 @@ def main():
             if not driver:
                 result = db.execute(
                     text("""
-                        INSERT INTO drivers
-                            (name, phone, license_number, status)
-                        VALUES
-                            (:name, :phone, :license, :status)
+                        INSERT INTO drivers (name, phone, status)
+                        VALUES (:name, :phone, :status)
                         RETURNING id
                     """),
                     {
                         "name": driver_name,
                         "phone": f"91000{i:05d}",
-                        "license": f"FF-DEMO-LIC-{i:04d}",
                         "status": "Available",
                     },
                 )
@@ -96,7 +92,6 @@ def main():
 
             drivers.append(driver)
 
-        # Create demonstration charging stations if missing.
         for code, location, charger_type, power in STATIONS:
             station = db.query(ChargingStation).filter(
                 ChargingStation.station_code == code
@@ -119,7 +114,6 @@ def main():
 
         created_vehicles = []
 
-        # Add vehicles without duplicating existing registration numbers.
         for i in range(1, 1000):
             if db.query(Vehicle).count() >= TARGET_VEHICLES:
                 break
@@ -150,7 +144,6 @@ def main():
 
         now = datetime.now(timezone.utc)
 
-        # Generate initial telemetry for vehicles without existing readings.
         all_vehicles = db.query(Vehicle).order_by(Vehicle.id).all()
 
         for vehicle in all_vehicles:
@@ -187,7 +180,6 @@ def main():
 
             persist_battery_alerts(db, vehicle, reading)
 
-        # Add maintenance history for selected new vehicles.
         maintenance_types = [
             "Battery Inspection",
             "Brake Inspection",
@@ -212,7 +204,6 @@ def main():
                 created_at=now - timedelta(days=index % 20),
             ))
 
-        # Add charging history for selected new vehicles.
         for index, vehicle in enumerate(created_vehicles):
             if index % 3 != 0 or not stations:
                 continue
